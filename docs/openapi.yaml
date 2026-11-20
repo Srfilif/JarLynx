@@ -1,0 +1,914 @@
+openapi: 3.1.0
+info:
+  title: LinkDrop API
+  version: 1.0.0
+  description: Privacy-first URL shortener API with E2EE support
+  contact:
+    name: LinkDrop
+    url: https://linkdrop.example.com
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+
+servers:
+  - url: http://localhost:8080/api/v1
+    description: Local development
+  - url: https://api.linkdrop.example.com/api/v1
+    description: Production
+
+security:
+  - sessionCookie: []
+
+tags:
+  - name: Authentication
+    description: User registration, login, session management
+  - name: Links
+    description: Link CRUD operations (requires authentication)
+  - name: Public Links
+    description: Public link operations (no auth required)
+  - name: Redirects
+    description: Link resolution and redirection
+  - name: Abuse
+    description: Abuse reporting
+  - name: Health
+    description: Service health checks
+
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: __Host-linkdrop_session
+      description: Session cookie for authenticated requests
+
+  schemas:
+    # ===== Common =====
+    Error:
+      type: object
+      required: [error, request_id]
+      properties:
+        error:
+          type: string
+          example: "validation_failed"
+        message:
+          type: string
+          example: "Invalid input"
+        request_id:
+          type: string
+          format: uuid
+          example: "550e8400-e29b-41d4-a716-446655440000"
+        details:
+          type: object
+          additionalProperties: true
+
+    LinkStatus:
+      type: string
+      enum: [active, disabled, expired, deleted]
+      example: "active"
+
+    PrivacyMode:
+      type: string
+      enum: [quick, e2ee]
+      example: "quick"
+
+    # ===== Auth =====
+    RegisterRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          example: "user@example.com"
+        password:
+          type: string
+          format: password
+          minLength: 12
+          maxLength: 128
+          example: "secure-passphrase-123"
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          example: "user@example.com"
+        password:
+          type: string
+          format: password
+          example: "secure-passphrase-123"
+
+    AuthResponse:
+      type: object
+      required: [user]
+      properties:
+        user:
+          $ref: '#/components/schemas/User'
+
+    User:
+      type: object
+      required: [id, email, email_verified, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        email_verified:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+
+    VerifyEmailRequest:
+      type: object
+      required: [token]
+      properties:
+        token:
+          type: string
+          minLength: 32
+          maxLength: 64
+
+    ForgotPasswordRequest:
+      type: object
+      required: [email]
+      properties:
+        email:
+          type: string
+          format: email
+
+    ResetPasswordRequest:
+      type: object
+      required: [token, password]
+      properties:
+        token:
+          type: string
+          minLength: 32
+          maxLength: 64
+        password:
+          type: string
+          format: password
+          minLength: 12
+          maxLength: 128
+
+    # ===== Links =====
+    CreateLinkRequest:
+      type: object
+      required: [privacy_mode, payload]
+      properties:
+        privacy_mode:
+          $ref: '#/components/schemas/PrivacyMode'
+        alias:
+          type: string
+          pattern: '^[a-zA-Z0-9_-]{3,32}$'
+          example: "my-link"
+        payload:
+          oneOf:
+            - $ref: '#/components/schemas/QuickLinkPayload'
+            - $ref: '#/components/schemas/E2EELinkPayload'
+        expires_at:
+          type: string
+          format: date-time
+          description: Optional expiration timestamp
+        max_uses:
+          type: integer
+          minimum: 1
+          maximum: 1000000
+          description: Optional maximum redirect count
+
+    QuickLinkPayload:
+      type: object
+      required: [destination]
+      properties:
+        destination:
+          type: string
+          format: uri
+          maxLength: 2048
+          example: "https://example.com/very/long/url"
+
+    E2EELinkPayload:
+      type: object
+      required: [ciphertext, nonce, format_version]
+      properties:
+        ciphertext:
+          type: string
+          format: base64
+          description: AES-256-GCM encrypted private data
+        nonce:
+          type: string
+          format: base64
+          description: 96-bit nonce (12 bytes)
+        format_version:
+          type: integer
+          minimum: 1
+          maximum: 255
+          example: 1
+
+    LinkResponse:
+      type: object
+      required: [id, code, short_url, privacy_mode, status, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+          pattern: '^[a-zA-Z0-9]{8,}$'
+          example: "AbC123Xy"
+        short_url:
+          type: string
+          format: uri
+          example: "https://ld.example/r/AbC123Xy"
+        privacy_mode:
+          $ref: '#/components/schemas/PrivacyMode'
+        status:
+          $ref: '#/components/schemas/LinkStatus'
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+        max_uses:
+          type: integer
+          nullable: true
+        use_count:
+          type: integer
+          minimum: 0
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    LinkListResponse:
+      type: object
+      required: [links, total, page, per_page]
+      properties:
+        links:
+          type: array
+          items:
+            $ref: '#/components/schemas/LinkResponse'
+        total:
+          type: integer
+          minimum: 0
+        page:
+          type: integer
+          minimum: 1
+        per_page:
+          type: integer
+          minimum: 1
+          maximum: 100
+
+    UpdateLinkRequest:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [active, disabled]
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+        max_uses:
+          type: integer
+          minimum: 1
+          nullable: true
+        payload:
+          oneOf:
+            - $ref: '#/components/schemas/QuickLinkPayload'
+            - $ref: '#/components/schemas/E2EELinkPayload'
+
+    LinkStatsResponse:
+      type: object
+      required: [link_id, total_clicks, daily_stats]
+      properties:
+        link_id:
+          type: string
+          format: uuid
+        total_clicks:
+          type: integer
+          minimum: 0
+        daily_stats:
+          type: array
+          items:
+            type: object
+            required: [day, clicks]
+            properties:
+              day:
+                type: string
+                format: date
+              clicks:
+                type: integer
+                minimum: 0
+
+    # ===== Public Links (E2EE) =====
+    CiphertextResponse:
+      type: object
+      required: [code, ciphertext, nonce, format_version, privacy_mode]
+      properties:
+        code:
+          type: string
+        ciphertext:
+          type: string
+          format: base64
+        nonce:
+          type: string
+          format: base64
+        format_version:
+          type: integer
+        privacy_mode:
+          $ref: '#/components/schemas/PrivacyMode'
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+        max_uses:
+          type: integer
+          nullable: true
+        use_count:
+          type: integer
+
+    # ===== Abuse =====
+    AbuseReportRequest:
+      type: object
+      required: [category, link_code]
+      properties:
+        category:
+          type: string
+          enum: [phishing, malware, spam, illegal, other]
+        link_code:
+          type: string
+          pattern: '^[a-zA-Z0-9]{8,}$'
+        reporter_contact:
+          type: string
+          format: email
+          maxLength: 254
+        description:
+          type: string
+          maxLength: 2000
+
+    AbuseReportResponse:
+      type: object
+      required: [id, status, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [received, investigating, resolved, dismissed]
+        created_at:
+          type: string
+          format: date-time
+
+    # ===== Health =====
+    HealthResponse:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok, degraded, down]
+        checks:
+          type: object
+          additionalProperties:
+            type: object
+            properties:
+              status:
+                type: string
+                enum: [ok, fail]
+              component:
+                type: string
+              latency_ms:
+                type: integer
+
+paths:
+  # ===== Health =====
+  /health/live:
+    get:
+      tags: [Health]
+      summary: Liveness probe
+      description: Returns 200 if process is running
+      operationId: livenessCheck
+      responses:
+        '200':
+          description: Service is alive
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+        '503':
+          description: Service not ready
+
+  /health/ready:
+    get:
+      tags: [Health]
+      summary: Readiness probe
+      description: Returns 200 if all critical dependencies are available
+      operationId: readinessCheck
+      responses:
+        '200':
+          description: Service is ready
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+        '503':
+          description: Dependencies unavailable
+
+  # ===== Authentication =====
+  /auth/register:
+    post:
+      tags: [Authentication]
+      summary: Register new user
+      operationId: register
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: User registered, verification email sent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Email already registered
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /auth/login:
+    post:
+      tags: [Authentication]
+      summary: Login user
+      operationId: login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Login successful, session cookie set
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          description: Invalid input
+        '401':
+          description: Invalid credentials
+        '429':
+          description: Rate limit exceeded
+
+  /auth/logout:
+    post:
+      tags: [Authentication]
+      summary: Logout current session
+      operationId: logout
+      security:
+        - sessionCookie: []
+      responses:
+        '204':
+          description: Logged out, session cookie cleared
+        '401':
+          description: Not authenticated
+
+  /auth/logout-all:
+    post:
+      tags: [Authentication]
+      summary: Revoke all user sessions
+      operationId: logoutAll
+      security:
+        - sessionCookie: []
+      responses:
+        '204':
+          description: All sessions revoked
+        '401':
+          description: Not authenticated
+
+  /auth/me:
+    get:
+      tags: [Authentication]
+      summary: Get current user
+      operationId: getCurrentUser
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          description: Not authenticated
+
+  /auth/verify-email:
+    post:
+      tags: [Authentication]
+      summary: Verify email with token
+      operationId: verifyEmail
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyEmailRequest'
+      responses:
+        '200':
+          description: Email verified
+        '400':
+          description: Invalid or expired token
+        '429':
+          description: Rate limit exceeded
+
+  /auth/password/forgot:
+    post:
+      tags: [Authentication]
+      summary: Request password reset
+      operationId: forgotPassword
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ForgotPasswordRequest'
+      responses:
+        '202':
+          description: Reset email sent if account exists
+        '400':
+          description: Invalid input
+        '429':
+          description: Rate limit exceeded
+
+  /auth/password/reset:
+    post:
+      tags: [Authentication]
+      summary: Reset password with token
+      operationId: resetPassword
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetPasswordRequest'
+      responses:
+        '200':
+          description: Password reset successful
+        '400':
+          description: Invalid or expired token
+        '429':
+          description: Rate limit exceeded
+
+  # ===== Links (Authenticated) =====
+  /links:
+    post:
+      tags: [Links]
+      summary: Create a short link
+      operationId: createLink
+      security:
+        - sessionCookie: []
+        - {}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateLinkRequest'
+      responses:
+        '201':
+          description: Link created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LinkResponse'
+        '400':
+          description: Invalid input
+        '401':
+          description: Authentication required for private links
+        '409':
+          description: Alias conflict
+        '422':
+          description: Business rule violation (e.g., E2EE payload for quick link)
+        '429':
+          description: Rate limit exceeded
+
+    get:
+      tags: [Links]
+      summary: List user's links
+      operationId: listLinks
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: per_page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/LinkStatus'
+        - name: privacy_mode
+          in: query
+          schema:
+            $ref: '#/components/schemas/PrivacyMode'
+      responses:
+        '200':
+          description: Paginated link list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LinkListResponse'
+        '401':
+          description: Not authenticated
+
+  /links/{linkId}:
+    get:
+      tags: [Links]
+      summary: Get link details
+      operationId: getLink
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: linkId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Link details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LinkResponse'
+        '401':
+          description: Not authenticated
+        '404':
+          description: Link not found or not owned by user
+
+    patch:
+      tags: [Links]
+      summary: Update link
+      operationId: updateLink
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: linkId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateLinkRequest'
+      responses:
+        '200':
+          description: Link updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LinkResponse'
+        '400':
+          description: Invalid input
+        '401':
+          description: Not authenticated
+        '404':
+          description: Link not found or not owned
+        '409':
+          description: Conflict (e.g., alias taken)
+        '422':
+          description: Business rule violation
+
+    delete:
+      tags: [Links]
+      summary: Delete link
+      operationId: deleteLink
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: linkId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Link deleted
+        '401':
+          description: Not authenticated
+        '404':
+          description: Link not found or not owned
+
+  /links/{linkId}/disable:
+    post:
+      tags: [Links]
+      summary: Disable link
+      operationId: disableLink
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: linkId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Link disabled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LinkResponse'
+        '401':
+          description: Not authenticated
+        '404':
+          description: Link not found or not owned
+
+  /links/{linkId}/enable:
+    post:
+      tags: [Links]
+      summary: Enable link
+      operationId: enableLink
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: linkId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Link enabled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LinkResponse'
+        '401':
+          description: Not authenticated
+        '404':
+          description: Link not found or not owned
+
+  /links/{linkId}/stats:
+    get:
+      tags: [Links]
+      summary: Get link statistics
+      operationId: getLinkStats
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: linkId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Link statistics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LinkStatsResponse'
+        '401':
+          description: Not authenticated
+        '404':
+          description: Link not found or not owned
+
+  # ===== Public Links (E2EE Ciphertext) =====
+  /public-links/{code}/ciphertext:
+    get:
+      tags: [Public Links]
+      summary: Get E2EE ciphertext for client-side decryption
+      operationId: getCiphertext
+      description: Returns encrypted payload for Private Links. No authentication required but rate limited.
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[a-zA-Z0-9]{8,}$'
+      responses:
+        '200':
+          description: Ciphertext and metadata
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CiphertextResponse'
+        '404':
+          description: Link not found or not E2EE
+        '410':
+          description: Link expired or disabled
+        '429':
+          description: Rate limit exceeded
+
+  # ===== Redirects =====
+  /r/{code}:
+    get:
+      tags: [Redirects]
+      summary: Resolve and redirect short link
+      operationId: resolveLink
+      description: |
+        For Quick Links: returns HTTP 302 redirect to destination.
+        For Private Links: serves intermediate HTML page for client-side decryption.
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[a-zA-Z0-9]{8,}$'
+      responses:
+        '302':
+          description: Redirect to destination (Quick Link)
+          headers:
+            Location:
+              schema:
+                type: string
+                format: uri
+            Referrer-Policy:
+              schema:
+                type: string
+                enum: [no-referrer]
+            Cache-Control:
+              schema:
+                type: string
+                enum: [no-store, private]
+        '200':
+          description: Intermediate page (Private Link)
+          content:
+            text/html:
+              schema:
+                type: string
+        '404':
+          description: Link not found
+        '410':
+          description: Link expired or disabled
+        '429':
+          description: Rate limit exceeded
+
+  # ===== Abuse Reports =====
+  /abuse-reports:
+    post:
+      tags: [Abuse]
+      summary: Report abuse
+      operationId: createAbuseReport
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AbuseReportRequest'
+      responses:
+        '201':
+          description: Report received
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AbuseReportResponse'
+        '400':
+          description: Invalid input
+        '429':
+          description: Rate limit exceeded

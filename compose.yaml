@@ -1,0 +1,74 @@
+version: '3.8'
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: linkdrop
+      POSTGRES_USER: linkdrop
+      POSTGRES_PASSWORD: linkdrop
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U linkdrop"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: ../..
+      dockerfile: deployments/docker/Dockerfile.api
+    environment:
+      APP_ENV: development
+      APP_BASE_URL: http://localhost:8080
+      PORT: "8080"
+      DATABASE_URL: postgres://linkdrop:linkdrop@db:5432/linkdrop?sslmode=disable
+      SESSION_SECRET: "dev-session-secret-32-bytes-long!!"
+      QUICK_LINK_ENCRYPTION_KEY: "dev-quick-link-key-32-bytes-long!!"
+      QUICK_LINK_KEY_VERSION: "v1"
+      RATE_LIMIT_ANONYMOUS: "10/minute"
+      RATE_LIMIT_AUTHENTICATED: "100/minute"
+      RATE_LIMIT_AUTH_STRICT: "5/minute"
+      RATE_LIMIT_CIPHERTEXT: "30/minute"
+      RATE_LIMIT_REDIRECT: "200/minute"
+      RATE_LIMIT_ABUSE: "3/hour"
+      LOG_LEVEL: debug
+      LOG_FORMAT: text
+      TRUSTED_PROXY_CIDRS: "127.0.0.1/32,::1/128"
+      SMTP_HOST: mailhog
+      SMTP_PORT: "1025"
+      SMTP_USERNAME: ""
+      SMTP_PASSWORD: ""
+      SMTP_FROM: "LinkDrop <noreply@localhost>"
+      SMTP_TLS: "false"
+      RUN_MIGRATIONS: "true"
+    ports:
+      - "8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ../..:/app:ro  # For hot reload with air (optional)
+
+  web:
+    build:
+      context: ../..
+      dockerfile: deployments/docker/Dockerfile.web
+    ports:
+      - "3000:80"
+    depends_on:
+      - api
+    environment:
+      VITE_API_BASE_URL: http://localhost:8080/api/v1
+
+  mailhog:
+    image: mailhog/mailhog:latest
+    ports:
+      - "1025:1025"  # SMTP
+      - "8025:8025"  # Web UI
+
+volumes:
+  pgdata:
