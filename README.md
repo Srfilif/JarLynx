@@ -59,33 +59,30 @@ TRUSTED_PROXY_CIDRS=127.0.0.1/32,::1/128
 
 ```
 linkdrop/
-├── apps/web/              # React + TypeScript frontend
-├── cmd/api/               # Go API entry point
-├── cmd/worker/            # Background worker (future)
-├── internal/              # Private Go packages
-│   ├── auth/              # Authentication & sessions
-│   ├── accounts/          # User account management
-│   ├── links/             # Link CRUD & business logic
-│   ├── redirect/          # Link resolution & redirection
-│   ├── crypto/            # Cryptographic operations
-│   ├── analytics/         # Minimal analytics
-│   ├── abuse/             # Abuse reporting
-│   └── platform/          # Shared utilities
+├── apps/web/              # React + TypeScript frontend (Vite)
+├── cmd/api/               # Go API entry point (HTTP server + wiring)
+├── internal/              # Paquetes privados de Go
+│   ├── auth/              # Registro/login, sesiones, cookies, CSRF
+│   ├── links/             # CRUD de enlaces, cifrado y validación
+│   ├── redirect/          # Resolución /r/{code} y página E2EE
+│   ├── crypto/            # AES-256-GCM versionado
+│   └── platform/          # Config, middleware, render, health
 ├── migrations/            # SQL migrations (goose, embebidas en el binario)
 ├── compose.yaml           # Dev local · docker-compose.prod.yml (Coolify)
 ├── deployments/docker/    # Dockerfile.api, Dockerfile.web, nginx.conf
-├── docs/                  # Architecture, threat model, OpenAPI
-└── tests/                 # Integration, security, load tests
+└── docs/                  # Arquitectura, threat model, OpenAPI, runbooks
 ```
+
+Arquitectura modular en capas (handler → service → PostgreSQL vía pgx).
+Detalle en [docs/architecture.md](docs/architecture.md).
 
 ## Features
 
-- **Quick Links**: Server-side encrypted, immediate HTTP redirect
-- **Private Links (E2EE)**: Client-side encrypted, zero-knowledge
-- **Anonymous creation** with strict rate limits
-- **User accounts** with dashboard, vault, and link management
-- **Minimal analytics**: aggregated, no PII
-- **Abuse reporting** without authentication
+- **Quick Links**: destino cifrado en servidor (AES-256-GCM), redirect 302 inmediato
+- **Private Links (E2EE)**: destino cifrado en el navegador; el servidor solo guarda ciphertext y la clave viaja en el fragmento `#k=...`
+- **Cuentas de usuario** con dashboard, gestión de enlaces y estadísticas agregadas (requiere registro; la creación anónima no está soportada)
+- **Analítica mínima**: contadores diarios agregados, sin IP ni user-agent
+- **Reporte de abuso** sin autenticación (`POST /api/v1/abuse-reports`)
 
 ## Security
 
@@ -117,8 +114,9 @@ Guía completa paso a paso: [docs/COOLIFY.md](docs/COOLIFY.md).
 - [Threat Model](docs/security/threat-model.md)
 - [API Specification](docs/openapi.yaml)
 - [Privacy Policy](docs/privacy.md)
-- [Deployment Guide](docs/deployment.md)
 - [Runbooks](docs/runbooks/)
+- [Security Policy](SECURITY.md)
+- [Contributing](CONTRIBUTING.md)
 
 ## License
 
