@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    width: 1600px; height: 600px;
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
+    background: radial-gradient(1100px 520px at 78% 20%, #1d4ed8 0%, rgba(29,78,216,0) 55%),
+                radial-gradient(900px 500px at 8% 95%, #7c3aed 0%, rgba(124,58,237,0) 50%),
+                linear-gradient(135deg, #0b1220 0%, #111c33 55%, #0b1220 100%);
+    color: #f8fafc;
+    display: flex; align-items: center;
+    padding: 0 110px;
+    overflow: hidden;
+  }
+  .left { flex: 1.15; }
+  .brand { display: flex; align-items: center; gap: 22px; margin-bottom: 26px; }
+  .brand svg { width: 84px; height: 84px; }
+  .brand .name { font-size: 92px; font-weight: 800; letter-spacing: -2px; line-height: 1; }
+  .tagline { font-size: 44px; font-weight: 600; color: #e2e8f0; margin-bottom: 18px; }
+  .tagline .accent { color: #60a5fa; }
+  .sub { font-size: 24px; color: #94a3b8; line-height: 1.5; max-width: 660px; }
+  .card {
+    flex: 0.85; background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.14); border-radius: 24px;
+    padding: 42px 44px; backdrop-filter: blur(6px);
+  }
+  .card .label { font-size: 19px; letter-spacing: 2.5px; text-transform: uppercase; color: #93c5fd; margin-bottom: 16px; font-weight: 700; }
+  .pill {
+    font-family: Consolas, "Courier New", monospace; font-size: 30px;
+    background: #0b1220; border: 1px solid rgba(255,255,255,0.16);
+    border-radius: 14px; padding: 18px 22px; margin-bottom: 24px; color: #e2e8f0;
+    white-space: nowrap; overflow: hidden;
+  }
+  .pill .host { color: #60a5fa; }
+  .row { display: flex; gap: 12px; }
+  .chip {
+    font-size: 20px; font-weight: 600; padding: 10px 18px; border-radius: 999px;
+    border: 1px solid rgba(255,255,255,0.22); color: #cbd5e1;
+  }
+  .chip.blue { background: #2563eb; border-color: #2563eb; color: #fff; }
+  .chip.purple { background: rgba(124,58,237,0.35); border-color: rgba(167,139,250,0.55); color: #ddd6fe; }
+</style>
+</head>
+<body>
+  <div class="left">
+    <div class="brand">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#60a5fa" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+      <div class="name">LinkDrop</div>
+    </div>
+    <div class="tagline">Short links. <span class="accent">Private</span> by design.</div>
+    <div class="sub">Privacy-first URL shortener with server-encrypted quick links and end-to-end encrypted private links. Your destinations stay yours.</div>
+  </div>
+  <div class="card">
+    <div class="label">Your next short link</div>
+    <div class="pill"><span class="host">your-domain.com</span>/r/AbC123xyz</div>
+    <div class="row">
+      <span class="chip blue">Quick · 302 redirect</span>
+      <span class="chip purple">Private · E2EE</span>
+    </div>
+  </div>
+</body>
+</html>
