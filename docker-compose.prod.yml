@@ -1,0 +1,89 @@
+# LinkDrop — producción en Coolify (Docker Compose).
+#
+# Guía paso a paso: docs/COOLIFY.md
+#
+# En Coolify: New Resource -> Docker Compose -> repositorio -> este archivo
+# y defines las variables de entorno en la UI (ver .env.production.example).
+# Las variables con :? hacen fallar el despliegue si faltan, a propósito.
+#
+# Arquitectura: un solo dominio público apunta al servicio `web` (puerto 80).
+# nginx proxya /api/ y /r/ al servicio `api`; `db` y `api` no publican
+# puertos al host (solo red interna de compose / proxy de Coolify).
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-linkdrop}
+      POSTGRES_USER: ${POSTGRES_USER:-linkdrop}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD es obligatoria}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-linkdrop} -d ${POSTGRES_DB:-linkdrop}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    # Sin ports: solo accesible desde la red interna de compose.
+
+  api:
+    build:
+      context: .
+      dockerfile: deployments/docker/Dockerfile.api
+    restart: unless-stopped
+    environment:
+      APP_ENV: production
+      APP_BASE_URL: ${APP_BASE_URL:?APP_BASE_URL es obligatoria (ej. https://tu-dominio.com)}
+      PORT: "8080"
+      DATABASE_URL: postgres://${POSTGRES_USER:-linkdrop}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD es obligatoria}@db:5432/${POSTGRES_DB:-linkdrop}?sslmode=disable
+      SESSION_SECRET: ${SESSION_SECRET:?SESSION_SECRET es obligatoria (openssl rand -base64 32)}
+      QUICK_LINK_ENCRYPTION_KEY: ${QUICK_LINK_ENCRYPTION_KEY:?QUICK_LINK_ENCRYPTION_KEY es obligatoria (openssl rand -base64 32)}
+      QUICK_LINK_KEY_VERSION: ${QUICK_LINK_KEY_VERSION:-v1}
+      # Las migraciones embebidas se aplican solas al arrancar.
+      RUN_MIGRATIONS: "true"
+      RATE_LIMIT_ANONYMOUS: ${RATE_LIMIT_ANONYMOUS:-10/minute}
+      RATE_LIMIT_AUTHENTICATED: ${RATE_LIMIT_AUTHENTICATED:-100/minute}
+      RATE_LIMIT_AUTH_STRICT: ${RATE_LIMIT_AUTH_STRICT:-5/minute}
+      RATE_LIMIT_CIPHERTEXT: ${RATE_LIMIT_CIPHERTEXT:-30/minute}
+      RATE_LIMIT_REDIRECT: ${RATE_LIMIT_REDIRECT:-200/minute}
+      RATE_LIMIT_ABUSE: ${RATE_LIMIT_ABUSE:-3/hour}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      LOG_FORMAT: json
+      # Detrás del proxy de Coolify (rangos privados de Docker).
+      TRUSTED_PROXY_CIDRS: ${TRUSTED_PROXY_CIDRS:-10.0.0.0/8,172.16.0.0/12,192.168.0.0/16}
+      # SMTP opcional por ahora (el envío de correo aún no está implementado).
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-LinkDrop <noreply@localhost>}
+      SMTP_TLS: ${SMTP_TLS:-true}
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/health/ready | grep -q '\"status\":\"ok\"'"]
+      interval: 30s
+      timeout: 10s
+      start_period: 15s
+      retries: 3
+    # Sin ports: Coolify/Traefik lo alcanza internamente; web hace de proxy.
+
+  web:
+    build:
+      context: .
+      dockerfile: deployments/docker/Dockerfile.web
+    restart: unless-stopped
+    depends_on:
+      - api
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    # En Coolify: asigna tu dominio a este servicio, puerto 80.
+
+volumes:
+  pgdata:

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -15,6 +16,7 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/httprate"
 	"github.com/jackc/pgx/v5/pgxpool"
+	_ "github.com/jackc/pgx/v5/stdlib"
 	_ "github.com/joho/godotenv/autoload"
 	"github.com/pressly/goose/v3"
 
@@ -22,6 +24,7 @@ import (
 	"linkdrop/internal/links"
 	"linkdrop/internal/platform"
 	"linkdrop/internal/redirect"
+	"linkdrop/migrations"
 )
 
 const (
@@ -49,7 +52,7 @@ func main() {
 	defer dbpool.Close()
 
 	// Run migrations
-	if err := runMigrations(dbpool, cfg); err != nil {
+	if err := runMigrations(cfg); err != nil {
 		slog.Error("failed to run migrations", "error", err)
 		os.Exit(1)
 	}
@@ -152,25 +155,31 @@ func parseLogLevel(level string) slog.Level {
 	}
 }
 
-func runMigrations(dbpool *pgxpool.Pool, cfg *platform.Config) error {
-	// Get a standard database connection for goose
-	conn, err := dbpool.Acquire(context.Background())
-	if err != nil {
-		return fmt.Errorf("acquire connection for migrations: %w", err)
+// runMigrations aplica las migraciones SQL embebidas (migrations.FS) cuando
+// RUN_MIGRATIONS=true. En producción (Coolify) se activa siempre para que un
+// despliegue nuevo cree el esquema sin pasos manuales. goose.Up es idempotente:
+// solo aplica las migraciones pendientes.
+func runMigrations(cfg *platform.Config) error {
+	if !cfg.RunMigrations {
+		return nil
 	}
-	defer conn.Release()
 
-	goose.SetBaseFS(nil) // We'll use embedded migrations later
+	db, err := sql.Open("pgx", cfg.DatabaseURL)
+	if err != nil {
+		return fmt.Errorf("open database for migrations: %w", err)
+	}
+	defer db.Close()
+
+	goose.SetBaseFS(migrations.FS)
 	if err := goose.SetDialect("postgres"); err != nil {
 		return err
 	}
 
-	// For now, migrations are applied via CLI command
-	// In production, this runs as a separate step
-	if cfg.RunMigrations {
-		slog.Info("running database migrations...")
-		// goose.Up(conn.Conn(), "migrations")
+	slog.Info("running database migrations...")
+	if err := goose.Up(db, "."); err != nil {
+		return fmt.Errorf("run migrations: %w", err)
 	}
+	slog.Info("database migrations applied")
 	return nil
 }
 

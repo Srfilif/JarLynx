@@ -51,12 +51,12 @@ func LoadConfig() (*Config, error) {
 		Port:                   getEnv("PORT", "8080"),
 		DatabaseURL:            getEnv("DATABASE_URL", ""),
 		QuickLinkKeyVersion:    getEnv("QUICK_LINK_KEY_VERSION", "v1"),
-		RateLimitAnonymous:     getEnvInt("RATE_LIMIT_ANONYMOUS", 10),
-		RateLimitAuthenticated: getEnvInt("RATE_LIMIT_AUTHENTICATED", 100),
-		RateLimitAuthStrict:    getEnvInt("RATE_LIMIT_AUTH_STRICT", 5),
-		RateLimitCiphertext:    getEnvInt("RATE_LIMIT_CIPHERTEXT", 30),
-		RateLimitRedirect:      getEnvInt("RATE_LIMIT_REDIRECT", 200),
-		RateLimitAbuse:         getEnvInt("RATE_LIMIT_ABUSE", 3),
+		RateLimitAnonymous:     getEnvRateLimit("RATE_LIMIT_ANONYMOUS", 10),
+		RateLimitAuthenticated: getEnvRateLimit("RATE_LIMIT_AUTHENTICATED", 100),
+		RateLimitAuthStrict:    getEnvRateLimit("RATE_LIMIT_AUTH_STRICT", 5),
+		RateLimitCiphertext:    getEnvRateLimit("RATE_LIMIT_CIPHERTEXT", 30),
+		RateLimitRedirect:      getEnvRateLimit("RATE_LIMIT_REDIRECT", 200),
+		RateLimitAbuse:         getEnvRateLimit("RATE_LIMIT_ABUSE", 3),
 		LogLevel:               getEnv("LOG_LEVEL", "info"),
 		LogFormat:              getEnv("LOG_FORMAT", "text"),
 		SMTPHost:               getEnv("SMTP_HOST", ""),
@@ -98,11 +98,10 @@ func LoadConfig() (*Config, error) {
 		return nil, ErrMissingConfig("DATABASE_URL")
 	}
 
-	if cfg.AppEnv == "production" {
-		if cfg.SMTPHost == "" || cfg.SMTPUsername == "" || cfg.SMTPPassword == "" {
-			return nil, ErrMissingConfig("SMTP configuration required in production")
-		}
-	}
+	// SMTP es opcional por ahora: el envío de correo todavía no está
+	// implementado (no hay net/smtp en el código), así que exigirlo en
+	// producción bloquearía el despliegue sin aportar nada. Cuando se
+	// implemente el envío, estas variables pasarán a ser obligatorias.
 
 	return cfg, nil
 }
@@ -160,6 +159,23 @@ func loadSecret(name string, expectedBytes int) ([]byte, error) {
 func getEnv(key, defaultVal string) string {
 	if val := os.Getenv(key); val != "" {
 		return val
+	}
+	return defaultVal
+}
+
+// getEnvRateLimit acepta el formato "10/minute" usado en .env.example y
+// compose, o un entero plano "10". La ventana siempre es de 1 minuto en el
+// router (httprate), así que solo importa el número de peticiones.
+func getEnvRateLimit(key string, defaultVal int) int {
+	val := getEnv(key, "")
+	if val == "" {
+		return defaultVal
+	}
+	if idx := strings.IndexByte(val, '/'); idx > 0 {
+		val = val[:idx]
+	}
+	if i, err := strconv.Atoi(strings.TrimSpace(val)); err == nil && i > 0 {
+		return i
 	}
 	return defaultVal
 }

@@ -10,6 +10,7 @@ __pycache__/
 .env
 .env.*
 !.env.example
+!.env.production.example
 *.log
 .DS_Store
 Thumbs.db
@@ -18,3 +19,6 @@ storage/logs/
 storage/framework/cache/
 storage/framework/sessions/
 storage/framework/views/
+bin/
+coverage.out
+backup_*.sql

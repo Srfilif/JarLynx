@@ -5,24 +5,33 @@ A privacy-first URL shortener with end-to-end encryption support.
 ## Quick Start
 
 ### Prerequisites
-- Go 1.22+
+- Go 1.26+
 - Node.js 20+
-- PostgreSQL 16+
-- Docker & Docker Compose (optional)
+- PostgreSQL 16+ (o Docker)
+- Docker & Docker Compose (opcional, recomendado)
 
-### Local Development
+### Local Development (Docker Compose)
 
 ```bash
-# Start infrastructure
-docker compose up -d db
+docker compose up -d
+# web:    http://localhost:3000
+# api:    http://localhost:8080  (/health/ready)
+# db:     localhost:5432
+# mailhog: http://localhost:8025
+```
 
-# Backend
-cd linkdrop
-cp .env.example .env
+Las migraciones se aplican automáticamente al arrancar la API en local y
+en producción (`RUN_MIGRATIONS=true`).
+
+### Local Development (sin Docker para db)
+
+```bash
+docker compose up -d db
+cp .env.example .env   # rellena SESSION_SECRET y QUICK_LINK_ENCRYPTION_KEY
 go mod download
 go run ./cmd/api
 
-# Frontend (separate terminal)
+# Frontend (terminal aparte)
 cd apps/web
 npm install
 npm run dev
@@ -62,8 +71,9 @@ linkdrop/
 │   ├── analytics/         # Minimal analytics
 │   ├── abuse/             # Abuse reporting
 │   └── platform/          # Shared utilities
-├── migrations/            # SQL migrations (goose)
-├── deployments/docker/    # Dockerfiles & compose
+├── migrations/            # SQL migrations (goose, embebidas en el binario)
+├── compose.yaml           # Dev local · docker-compose.prod.yml (Coolify)
+├── deployments/docker/    # Dockerfile.api, Dockerfile.web, nginx.conf
 ├── docs/                  # Architecture, threat model, OpenAPI
 └── tests/                 # Integration, security, load tests
 ```
@@ -86,8 +96,23 @@ linkdrop/
 - Rate limiting at multiple levels
 - No secrets in logs, images, or git
 
+## Producción (Coolify)
+
+Despliegue con Docker Compose en Coolify usando `docker-compose.prod.yml`:
+
+1. Crea un recurso **Docker Compose** en Coolify desde este repositorio
+   (rama `main`, compose path `docker-compose.prod.yml`).
+2. Define las variables de entorno de `.env.production.example` en la UI
+   de Coolify (las secretas, marcadas como Secret).
+3. Asigna tu dominio al servicio `web` (puerto 80). Solo hace falta un
+   dominio: nginx proxya `/api/` y `/r/` a la API.
+4. Deploy. Las migraciones se aplican solas al arrancar.
+
+Guía completa paso a paso: [docs/COOLIFY.md](docs/COOLIFY.md).
+
 ## Documentation
 
+- [Coolify Deployment](docs/COOLIFY.md)
 - [Architecture](docs/architecture.md)
 - [Threat Model](docs/security/threat-model.md)
 - [API Specification](docs/openapi.yaml)

@@ -1,5 +1,11 @@
-version: '3.8'
-
+# LinkDrop — entorno de desarrollo local (NO usar en producción).
+# Producción: docker-compose.prod.yml (Coolify). Ver docs/COOLIFY.md.
+#
+# Uso:  docker compose up -d
+#   db      localhost:5432
+#   api     localhost:8080
+#   web     localhost:3000  (nginx con /api/ y /r/ proxied a api)
+#   mailhog localhost:8025  (bandeja de correo local)
 services:
   db:
     image: postgres:16-alpine
@@ -19,15 +25,16 @@ services:
 
   api:
     build:
-      context: ../..
+      context: .
       dockerfile: deployments/docker/Dockerfile.api
     environment:
       APP_ENV: development
       APP_BASE_URL: http://localhost:8080
       PORT: "8080"
       DATABASE_URL: postgres://linkdrop:linkdrop@db:5432/linkdrop?sslmode=disable
-      SESSION_SECRET: "dev-session-secret-32-bytes-long!!"
-      QUICK_LINK_ENCRYPTION_KEY: "dev-quick-link-key-32-bytes-long!!"
+      # Secretos SOLO de desarrollo (32 bytes exactos). Nunca en producción.
+      SESSION_SECRET: "dev-session-secret-32-bytes-long"
+      QUICK_LINK_ENCRYPTION_KEY: "dev-quick-link-key-32-bytes-long"
       QUICK_LINK_KEY_VERSION: "v1"
       RATE_LIMIT_ANONYMOUS: "10/minute"
       RATE_LIMIT_AUTHENTICATED: "100/minute"
@@ -50,25 +57,21 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    volumes:
-      - ../..:/app:ro  # For hot reload with air (optional)
 
   web:
     build:
-      context: ../..
+      context: .
       dockerfile: deployments/docker/Dockerfile.web
     ports:
       - "3000:80"
     depends_on:
       - api
-    environment:
-      VITE_API_BASE_URL: http://localhost:8080/api/v1
 
   mailhog:
     image: mailhog/mailhog:latest
     ports:
-      - "1025:1025"  # SMTP
-      - "8025:8025"  # Web UI
+      - "1025:1025"
+      - "8025:8025"
 
 volumes:
   pgdata:
