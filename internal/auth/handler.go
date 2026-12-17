@@ -84,6 +84,16 @@ func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// El registro abre sesión directamente (igual que el login): sin esto
+	// la cookie no existe y cualquier recarga expulsa al usuario.
+	token, _, err := h.sessionStore.Create(r.Context(), user.ID, 24*time.Hour)
+	if err != nil {
+		platform.RenderError(w, r, http.StatusInternalServerError, "session_failed", "Failed to create session")
+		return
+	}
+	SetSessionCookie(w, token, h.cookieCfg)
+	platform.SetCSRFCookie(w)
+
 	render.Status(r, http.StatusCreated)
 	render.JSON(w, r, map[string]any{
 		"user": map[string]any{
