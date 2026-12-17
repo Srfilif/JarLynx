@@ -3,14 +3,12 @@ package platform
 import (
 	"context"
 	"crypto/subtle"
+	"log/slog"
 	"net/http"
-	"runtime/debug"
-	"sync"
 	"time"
 
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"golang.org/x/time/rate"
 )
 
 type ctxKey string
@@ -21,35 +19,34 @@ const (
 	SessionIDKey ctxKey = "session_id"
 )
 
-// StructuredLogger adds structured logging to requests
+// StructuredLogger registra cada peticiÃ³n con slog: mÃ©todo, ruta, estado,
+// duraciÃ³n y request_id. Nunca registra cuerpos ni cabeceras sensibles.
 func StructuredLogger(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
-		requestID := middleware.GetReqID(r.Context())
-
 		ww := middleware.NewWrapResponseWriter(w, r.ProtoMajor)
 
 		next.ServeHTTP(ww, r)
 
-		duration := time.Since(start)
 		status := ww.Status()
-
-		// Log level based on status
-		level := "info"
-		if status >= 500 {
-			level = "error"
-		} else if status >= 400 {
-			level = "warn"
+		if status == 0 {
+			status = http.StatusOK
 		}
-
-		// Use standard logger (slog)
-		// In production, this would use a structured logger
-		_ = level
-		_ = requestID
-		_ = duration
-		_ = status
-		_ = r.Method
-		_ = r.URL.Path
+		args := []any{
+			"request_id", middleware.GetReqID(r.Context()),
+			"method", r.Method,
+			"path", r.URL.Path,
+			"status", status,
+			"duration_ms", time.Since(start).Milliseconds(),
+		}
+		switch {
+		case status >= 500:
+			slog.Error("http request", args...)
+		case status >= 400:
+			slog.Warn("http request", args...)
+		default:
+			slog.Info("http request", args...)
+		}
 	})
 }
 
@@ -76,16 +73,6 @@ func SecurityHeaders(next http.Handler) http.Handler {
 	})
 }
 
-// CSPHeaders adds Content Security Policy headers
-func CSPHeaders(policy string) func(http.Handler) http.Handler {
-	return func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Content-Security-Policy", policy)
-			next.ServeHTTP(w, r)
-		})
-	}
-}
-
 // E2EEPageCSP returns the strict CSP for E2EE intermediate pages
 func E2EEPageCSP() string {
 	return "default-src 'none'; " +
@@ -98,18 +85,6 @@ func E2EEPageCSP() string {
 		"form-action 'none'; " +
 		"frame-ancestors 'none'; " +
 		"object-src 'none';"
-}
-
-// DashboardCSP returns CSP for authenticated dashboard pages
-func DashboardCSP() string {
-	return "default-src 'self'; " +
-		"script-src 'self'; " +
-		"style-src 'self' 'unsafe-inline'; " +
-		"img-src 'self' data: https:; " +
-		"font-src 'self' data:; " +
-		"connect-src 'self'; " +
-		"base-uri 'self'; " +
-		"frame-ancestors 'none';"
 }
 
 // CSRFProtection adds double-submit cookie CSRF protection
@@ -181,85 +156,5 @@ func ReadinessHandler(dbpool *pgxpool.Pool) http.HandlerFunc {
 	}
 }
 
-// RecoveryHandler recovers from panics with structured logging
-func RecoveryHandler(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		defer func() {
-			if err := recover(); err != nil {
-				// Log the panic with stack trace
-				// In production, use slog with proper context
-				_ = string(debug.Stack())
-
-				w.Header().Set("Content-Type", "application/json")
-				w.WriteHeader(http.StatusInternalServerError)
-				_, _ = w.Write([]byte(`{"error":"internal_server_error","message":"An unexpected error occurred"}`))
-			}
-		}()
-		next.ServeHTTP(w, r)
-	})
-}
-
-// TokenBucketRateLimiter provides per-key rate limiting
-type CookieConfig struct {
-	Name     string
-	Domain   string
-	Path     string
-	MaxAge   int
-	Secure   bool
-	HTTPOnly bool
-	SameSite http.SameSite
-}
-
-func DefaultCookieConfig(baseURL string) CookieConfig {
-	return CookieConfig{
-		Name:     "__Host-linkdrop_session",
-		Path:     "/",
-		MaxAge:   86400,
-		Secure:   true,
-		HTTPOnly: true,
-		SameSite: http.SameSiteStrictMode,
-	}
-}
-
-type TokenBucketRateLimiter struct {
-	limiters map[string]*rate.Limiter
-	mu       sync.RWMutex
-	rate     rate.Limit
-	burst    int
-}
-
-func NewTokenBucketRateLimiter(r rate.Limit, burst int) *TokenBucketRateLimiter {
-	return &TokenBucketRateLimiter{
-		limiters: make(map[string]*rate.Limiter),
-		rate:     r,
-		burst:    burst,
-	}
-}
-
-func (t *TokenBucketRateLimiter) Allow(key string) bool {
-	t.mu.RLock()
-	limiter, exists := t.limiters[key]
-	t.mu.RUnlock()
-
-	if !exists {
-		t.mu.Lock()
-		limiter = rate.NewLimiter(t.rate, t.burst)
-		t.limiters[key] = limiter
-		t.mu.Unlock()
-	}
-
-	return limiter.Allow()
-}
-
-func (t *TokenBucketRateLimiter) Middleware(keyFunc func(*http.Request) string) func(http.Handler) http.Handler {
-	return func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			key := keyFunc(r)
-			if !t.Allow(key) {
-				RateLimitExceededHandler(w, r)
-				return
-			}
-			next.ServeHTTP(w, r)
-		})
-	}
-}
+// La recuperaciÃ³n de panics la cubre middleware.Recoverer de chi
+// (registrado en cmd/api); aquÃ­ no se mantiene un duplicado sin usar.

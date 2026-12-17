@@ -4,17 +4,21 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/base64"
-	"encoding/hex"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/mail"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/crypto/argon2"
+
+	"linkdrop/internal/platform"
 )
 
 var (
@@ -23,7 +27,7 @@ var (
 	ErrEmailExists        = errors.New("email already registered")
 	ErrUserNotFound       = errors.New("user not found")
 	ErrInvalidCredentials = errors.New("invalid credentials")
-	ErrEmailNotVerified   = errors.New("email not verified")
+	ErrAccountDisabled    = errors.New("account disabled")
 	ErrTokenExpired       = errors.New("token expired or invalid")
 	ErrTokenUsed          = errors.New("token already used")
 )
@@ -115,6 +119,9 @@ func (s *UserService) Register(ctx context.Context, email, password string) (*Us
 	`, user.EmailNormalized, user.PasswordHash, user.Status, user.CreatedAt, user.UpdatedAt).Scan(&user.ID)
 
 	if err != nil {
+		if platform.IsUniqueViolation(err) {
+			return nil, ErrEmailExists
+		}
 		return nil, fmt.Errorf("insert user: %w", err)
 	}
 
@@ -137,7 +144,7 @@ func (s *UserService) Login(ctx context.Context, email, password string) (*User,
 	}
 
 	if user.Status != "active" {
-		return nil, errors.New("account disabled")
+		return nil, ErrAccountDisabled
 	}
 
 	return user, nil
@@ -277,6 +284,31 @@ func (s *UserService) GetUser(ctx context.Context, userID string) (*User, error)
 	return s.getUserByID(ctx, userID)
 }
 
+// CreateAbuseReport guarda un reporte de abuso. El código del enlace se
+// resuelve a su ID si existe; si no, link_id queda NULL (el reporte se
+// conserva igualmente para revisión manual). Devuelve el ID del reporte.
+func (s *UserService) CreateAbuseReport(ctx context.Context, category, linkCode, reporterContact, description string) (string, error) {
+	var linkID *string
+	var id string
+	err := s.db.QueryRow(ctx, `SELECT id::text FROM links WHERE code = $1`, linkCode).Scan(&id)
+	if err == nil {
+		linkID = &id
+	} else if !errors.Is(err, pgx.ErrNoRows) {
+		return "", fmt.Errorf("resolve reported link: %w", err)
+	}
+
+	var reportID string
+	err = s.db.QueryRow(ctx, `
+		INSERT INTO abuse_reports (link_id, category, reporter_contact, description, status)
+		VALUES ($1, $2, $3, $4, 'received')
+		RETURNING id
+	`, linkID, category, reporterContact, description).Scan(&reportID)
+	if err != nil {
+		return "", fmt.Errorf("insert abuse report: %w", err)
+	}
+	return reportID, nil
+}
+
 func (s *UserService) getUserByEmail(ctx context.Context, email string) (*User, error) {
 	user := &User{}
 	err := s.db.QueryRow(ctx, `
@@ -324,10 +356,12 @@ func (s *UserService) sendVerificationEmail(user *User) {
 		VALUES ($1, $2, $3)
 	`, user.ID, hashToken(token), expiresAt)
 	if err != nil {
+		slog.Error("store verification token", "user_id", user.ID, "error", err)
 		return
 	}
 
-	// TODO: Send actual email via SMTP
+	// pendiente: enviar el correo vía SMTP (cuando exista mailer).
+	// El token queda guardado en BD y nunca se registra en logs.
 	_ = token
 }
 
@@ -355,37 +389,80 @@ func hashPassword(password string) (string, error) {
 
 func verifyPassword(password, hash string) bool {
 	// Parse hash: $argon2id$v=19$m=65536,t=3,p=4$salt$hash
+	// Los parámetros se leen del propio hash para que hashes antiguos
+	// sigan verificando si cambian las constantes actuales.
 	parts := strings.Split(hash, "$")
-	if len(parts) != 6 {
+	if len(parts) != 6 || parts[1] != "argon2id" {
 		return false
 	}
 
-	// Extract salt and hash
+	params := parseArgon2Params(parts[3])
+	if params == nil {
+		return false
+	}
+
 	salt, err := base64.RawStdEncoding.DecodeString(parts[4])
 	if err != nil {
 		return false
 	}
 	expectedHash, err := base64.RawStdEncoding.DecodeString(parts[5])
-	if err != nil {
+	if err != nil || len(expectedHash) == 0 {
 		return false
 	}
 
-	// Compute hash with same parameters
-	computedHash := argon2.IDKey([]byte(password), salt, argon2Time, argon2Memory, argon2Threads, uint32(len(expectedHash)))
-
-	// Constant-time comparison
-	return subtleConstantTimeCompare(computedHash, expectedHash)
+	computedHash := argon2.IDKey([]byte(password), salt, params.time, params.memory, params.threads, uint32(len(expectedHash)))
+	return subtle.ConstantTimeCompare(computedHash, expectedHash) == 1
 }
 
-func subtleConstantTimeCompare(a, b []byte) bool {
-	if len(a) != len(b) {
-		return false
+type argon2Params struct {
+	memory  uint32
+	time    uint32
+	threads uint8
+}
+
+// parseArgon2Params parsea "m=65536,t=3,p=4". Devuelve nil si es inválido
+// o si los valores salen de rangos razonables (un hash manipulado no debe
+// poder forzar consumo extremo de CPU/memoria al verificar).
+func parseArgon2Params(s string) *argon2Params {
+	const (
+		maxMemory  = 1024 * 1024 // 1 GiB techo
+		maxTime    = 10
+		maxThreads = 16
+	)
+	p := &argon2Params{}
+	for _, kv := range strings.Split(s, ",") {
+		key, val, found := strings.Cut(kv, "=")
+		if !found {
+			return nil
+		}
+		n, err := strconv.ParseUint(val, 10, 32)
+		if err != nil {
+			return nil
+		}
+		switch key {
+		case "m":
+			if n == 0 || n > maxMemory {
+				return nil
+			}
+			p.memory = uint32(n)
+		case "t":
+			if n == 0 || n > maxTime {
+				return nil
+			}
+			p.time = uint32(n)
+		case "p":
+			if n == 0 || n > maxThreads {
+				return nil
+			}
+			p.threads = uint8(n)
+		default:
+			return nil
+		}
 	}
-	var result byte
-	for i := range a {
-		result |= a[i] ^ b[i]
+	if p.memory == 0 || p.time == 0 || p.threads == 0 {
+		return nil
 	}
-	return result == 0
+	return p
 }
 
 func generateToken() (string, error) {
@@ -396,8 +473,9 @@ func generateToken() (string, error) {
 	return base64.RawURLEncoding.EncodeToString(b), nil
 }
 
-func hashToken(token string) string {
-	h := sha256.New()
-	h.Write([]byte(token))
-	return hex.EncodeToString(h.Sum(nil))
+// hashToken devuelve el SHA-256 del token como bytes crudos, listos para
+// guardarse en columnas BYTEA (token_hash) sin codificaciones intermedias.
+func hashToken(token string) []byte {
+	sum := sha256.Sum256([]byte(token))
+	return sum[:]
 }

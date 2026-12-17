@@ -28,7 +28,7 @@ func NewHandler(userService *UserService, sessionStore *SessionStore, cfg *Confi
 	}
 }
 
-func (h *Handler) RequireAuth(sessionStore *SessionStore) func(http.Handler) http.Handler {
+func (h *Handler) RequireAuth() func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			token, err := GetSessionCookie(r, h.cookieCfg.Name)
@@ -37,7 +37,7 @@ func (h *Handler) RequireAuth(sessionStore *SessionStore) func(http.Handler) htt
 				return
 			}
 
-			session, err := sessionStore.Get(r.Context(), token)
+			session, err := h.sessionStore.Get(r.Context(), token)
 			if err != nil {
 				if errors.Is(err, ErrSessionExpired) || errors.Is(err, ErrSessionRevoked) {
 					ClearSessionCookie(w, h.cookieCfg)
@@ -51,7 +51,7 @@ func (h *Handler) RequireAuth(sessionStore *SessionStore) func(http.Handler) htt
 			ctx = context.WithValue(ctx, platform.SessionIDKey, session.ID)
 
 			// Update last seen asynchronously
-			go sessionStore.UpdateLastSeen(context.Background(), session.ID)
+			go h.sessionStore.UpdateLastSeen(context.Background(), session.ID)
 
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})
@@ -71,12 +71,12 @@ func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
 
 	user, err := h.userService.Register(r.Context(), req.Email, req.Password)
 	if err != nil {
-		switch err {
-		case ErrInvalidEmail:
+		switch {
+		case errors.Is(err, ErrInvalidEmail):
 			platform.RenderError(w, r, http.StatusBadRequest, "invalid_email", "Invalid email address")
-		case ErrInvalidPassword:
+		case errors.Is(err, ErrInvalidPassword):
 			platform.RenderError(w, r, http.StatusBadRequest, "weak_password", "Password must be at least 12 characters")
-		case ErrEmailExists:
+		case errors.Is(err, ErrEmailExists):
 			platform.RenderError(w, r, http.StatusConflict, "email_exists", "Email already registered")
 		default:
 			platform.RenderError(w, r, http.StatusInternalServerError, "registration_failed", "Registration failed")
@@ -87,10 +87,10 @@ func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
 	render.Status(r, http.StatusCreated)
 	render.JSON(w, r, map[string]any{
 		"user": map[string]any{
-			"id":              user.ID,
-			"email":           user.Email,
-			"email_verified":  user.EmailVerifiedAt != nil,
-			"created_at":      user.CreatedAt,
+			"id":             user.ID,
+			"email":          user.Email,
+			"email_verified": user.EmailVerifiedAt != nil,
+			"created_at":     user.CreatedAt,
 		},
 	})
 }
@@ -127,10 +127,10 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 
 	render.JSON(w, r, map[string]any{
 		"user": map[string]any{
-			"id":              user.ID,
-			"email":           user.Email,
-			"email_verified":  user.EmailVerifiedAt != nil,
-			"created_at":      user.CreatedAt,
+			"id":             user.ID,
+			"email":          user.Email,
+			"email_verified": user.EmailVerifiedAt != nil,
+			"created_at":     user.CreatedAt,
 		},
 	})
 }
@@ -164,16 +164,20 @@ func (h *Handler) Me(w http.ResponseWriter, r *http.Request) {
 
 	user, err := h.userService.GetUser(r.Context(), userID.(string))
 	if err != nil {
-		platform.RenderError(w, r, http.StatusNotFound, "user_not_found", "User not found")
+		if errors.Is(err, ErrUserNotFound) {
+			platform.RenderError(w, r, http.StatusNotFound, "user_not_found", "User not found")
+		} else {
+			platform.RenderError(w, r, http.StatusInternalServerError, "get_failed", "Failed to load user")
+		}
 		return
 	}
 
 	render.JSON(w, r, map[string]any{
 		"user": map[string]any{
-			"id":              user.ID,
-			"email":           user.Email,
-			"email_verified":  user.EmailVerifiedAt != nil,
-			"created_at":      user.CreatedAt,
+			"id":             user.ID,
+			"email":          user.Email,
+			"email_verified": user.EmailVerifiedAt != nil,
+			"created_at":     user.CreatedAt,
 		},
 	})
 }
@@ -190,8 +194,8 @@ func (h *Handler) VerifyEmail(w http.ResponseWriter, r *http.Request) {
 
 	err := h.userService.VerifyEmail(r.Context(), req.Token)
 	if err != nil {
-		switch err {
-		case ErrTokenExpired:
+		switch {
+		case errors.Is(err, ErrTokenExpired):
 			platform.RenderError(w, r, http.StatusBadRequest, "invalid_token", "Invalid or expired verification token")
 		default:
 			platform.RenderError(w, r, http.StatusInternalServerError, "verification_failed", "Email verification failed")
@@ -235,10 +239,10 @@ func (h *Handler) ResetPassword(w http.ResponseWriter, r *http.Request) {
 
 	err := h.userService.ResetPassword(r.Context(), req.Token, req.Password)
 	if err != nil {
-		switch err {
-		case ErrInvalidPassword:
+		switch {
+		case errors.Is(err, ErrInvalidPassword):
 			platform.RenderError(w, r, http.StatusBadRequest, "weak_password", "Password must be at least 12 characters")
-		case ErrTokenExpired:
+		case errors.Is(err, ErrTokenExpired):
 			platform.RenderError(w, r, http.StatusBadRequest, "invalid_token", "Invalid or expired reset token")
 		default:
 			platform.RenderError(w, r, http.StatusInternalServerError, "reset_failed", "Password reset failed")
@@ -278,11 +282,15 @@ func (h *Handler) CreateAbuseReport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// TODO: Save abuse report to database
-	// For now, just return success
+	id, err := h.userService.CreateAbuseReport(r.Context(), req.Category, req.LinkCode, req.ReporterContact, req.Description)
+	if err != nil {
+		platform.RenderError(w, r, http.StatusInternalServerError, "report_failed", "Failed to save abuse report")
+		return
+	}
+
 	render.Status(r, http.StatusCreated)
 	render.JSON(w, r, map[string]any{
-		"id":         "generated-uuid",
+		"id":         id,
 		"status":     "received",
 		"created_at": time.Now().UTC(),
 	})

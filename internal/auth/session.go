@@ -22,7 +22,7 @@ var (
 type Session struct {
 	ID        string
 	UserID    string
-	TokenHash string
+	TokenHash []byte
 	CreatedAt time.Time
 	ExpiresAt time.Time
 	LastSeen  *time.Time
@@ -75,12 +75,11 @@ func (s *SessionStore) Get(ctx context.Context, tokenStr string) (*Session, erro
 	tokenHash := hashToken(tokenStr)
 
 	session := &Session{}
-	var tokenHashBytes []byte
 	err := s.db.QueryRow(ctx, `
 		SELECT id, user_id, token_hash, created_at, expires_at, last_seen_at, revoked_at
 		FROM sessions WHERE token_hash = $1::bytea
 	`, tokenHash).Scan(
-		&session.ID, &session.UserID, &tokenHashBytes,
+		&session.ID, &session.UserID, &session.TokenHash,
 		&session.CreatedAt, &session.ExpiresAt, &session.LastSeen, &session.RevokedAt,
 	)
 
@@ -90,7 +89,6 @@ func (s *SessionStore) Get(ctx context.Context, tokenStr string) (*Session, erro
 	if err != nil {
 		return nil, fmt.Errorf("query session: %w", err)
 	}
-	session.TokenHash = string(tokenHashBytes)
 
 	// Check expiry
 	if time.Now().UTC().After(session.ExpiresAt) {

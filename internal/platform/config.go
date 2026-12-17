@@ -11,37 +11,37 @@ import (
 )
 
 type Config struct {
-	AppEnv                  string
-	AppBaseURL              string
-	Port                    string
-	DatabaseURL             string
-	SessionSecret           []byte
-	QuickLinkEncryptionKey  []byte
-	QuickLinkKeyVersion     string
-	RateLimitAnonymous      int
-	RateLimitAuthenticated  int
-	RateLimitAuthStrict     int
-	RateLimitCiphertext     int
-	RateLimitRedirect       int
-	RateLimitAbuse          int
-	LogLevel                string
-	LogFormat               string
-	TrustedProxyCIDRs       []string
-	SMTPHost                string
-	SMTPPort                int
-	SMTPUsername            string
-	SMTPPassword            string
-	SMTPFrom                string
-	SMTPTLS                 bool
-	RunMigrations           bool
-	GeoIPDBPath             string
-	BackupEncryptionKey     string
-	MetricsEnabled          bool
-	MetricsPort             string
-	SentryDSN               string
-	EnableE2EE              bool
-	EnableCustomAliases     bool
-	MaxAliasLength          int
+	AppEnv                 string
+	AppBaseURL             string
+	Port                   string
+	DatabaseURL            string
+	SessionSecret          []byte
+	QuickLinkEncryptionKey []byte
+	QuickLinkKeyVersion    string
+	RateLimitAnonymous     int
+	RateLimitAuthenticated int
+	RateLimitAuthStrict    int
+	RateLimitCiphertext    int
+	RateLimitRedirect      int
+	RateLimitAbuse         int
+	LogLevel               string
+	LogFormat              string
+	TrustedProxyCIDRs      []string
+	SMTPHost               string
+	SMTPPort               int
+	SMTPUsername           string
+	SMTPPassword           string
+	SMTPFrom               string
+	SMTPTLS                bool
+	RunMigrations          bool
+	GeoIPDBPath            string
+	BackupEncryptionKey    string
+	MetricsEnabled         bool
+	MetricsPort            string
+	SentryDSN              string
+	EnableE2EE             bool
+	EnableCustomAliases    bool
+	MaxAliasLength         int
 }
 
 func LoadConfig() (*Config, error) {

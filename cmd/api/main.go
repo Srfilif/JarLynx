@@ -76,13 +76,13 @@ func main() {
 
 	// Initialize handlers
 	authHandler := auth.NewHandler(userService, sessionStore, authCfg)
-	linkHandler := links.NewHandler(linkService, sessionStore)
+	linkHandler := links.NewHandler(linkService, cfg.AppBaseURL)
 	redirectHandler := redirect.NewHandler(redirectService)
 
 	// Build router
 	router := chi.NewRouter()
-	setupMiddleware(router, cfg, sessionStore)
-	setupRoutes(router, authHandler, linkHandler, redirectHandler, sessionStore, cfg, dbpool)
+	setupMiddleware(router, cfg)
+	setupRoutes(router, authHandler, linkHandler, redirectHandler, cfg, dbpool)
 
 	// HTTP Server
 	server := &http.Server{
@@ -183,7 +183,7 @@ func runMigrations(cfg *platform.Config) error {
 	return nil
 }
 
-func setupMiddleware(router chi.Router, cfg *platform.Config, sessionStore *auth.SessionStore) {
+func setupMiddleware(router chi.Router, cfg *platform.Config) {
 	router.Use(middleware.RequestID)
 	router.Use(middleware.RealIP)
 	router.Use(middleware.Recoverer)
@@ -200,17 +200,21 @@ func setupMiddleware(router chi.Router, cfg *platform.Config, sessionStore *auth
 	))
 }
 
-func setupRoutes(router chi.Router, authHandler *auth.Handler, linkHandler *links.Handler, redirectHandler *redirect.Handler, sessionStore *auth.SessionStore, cfg *platform.Config, dbpool *pgxpool.Pool) {
+func setupRoutes(router chi.Router, authHandler *auth.Handler, linkHandler *links.Handler, redirectHandler *redirect.Handler, cfg *platform.Config, dbpool *pgxpool.Pool) {
 	// Health endpoints (no auth, no rate limit) — pass real dbpool
 	router.Get("/health/live", platform.LivenessHandler)
 	router.Get("/health/ready", platform.ReadinessHandler(dbpool))
 
-	// Public redirect endpoint (separate rate limit)
-	router.With(httprate.Limit(
+	// Public redirect endpoints (separate rate limit). El JS de
+	// descifrado E2EE se sirve como asset: /r/assets/decrypt.js
+	// (chi resuelve el segmento estático antes que {code}).
+	redirectGroup := router.With(httprate.Limit(
 		cfg.RateLimitRedirect,
 		time.Minute,
 		httprate.WithKeyFuncs(httprate.KeyByIP),
-	)).Get("/r/{code}", redirectHandler.Resolve)
+	))
+	redirectGroup.Get("/r/assets/decrypt.js", redirectHandler.DecryptScript)
+	redirectGroup.Get("/r/{code}", redirectHandler.Resolve)
 
 	// API v1
 	router.Route("/api/v1", func(r chi.Router) {
@@ -237,7 +241,7 @@ func setupRoutes(router chi.Router, authHandler *auth.Handler, linkHandler *link
 
 		// Protected endpoints (require authentication)
 		r.Group(func(r chi.Router) {
-			r.Use(authHandler.RequireAuth(sessionStore))
+			r.Use(authHandler.RequireAuth())
 			r.Use(platform.CSRFProtection)
 
 			// Auth

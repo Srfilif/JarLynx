@@ -7,7 +7,6 @@ import { LoginPage } from '@/modules/auth/pages/LoginPage'
 import { RegisterPage } from '@/modules/auth/pages/RegisterPage'
 import { SettingsPage } from '@/modules/auth/pages/SettingsPage'
 import { NotFoundPage } from '@/components/NotFoundPage'
-import { PrivateLinkPage } from '@/modules/links/pages/PrivateLinkPage'
 import { useAuth } from '@/modules/auth/hooks/useAuth'
 
 function ProtectedRoute() {
@@ -65,8 +64,9 @@ export function App() {
           <Route path="settings" element={<SettingsPage />} />
         </Route>
         
-        {/* Private link intermediate page (no auth required, but needs fragment key) */}
-        <Route path="r/:code" element={<PrivateLinkPage />} />
+        {/* Nota: /r/{code} no es una ruta SPA. En producción nginx lo
+            proxya a la API, que redirige (quick) o sirve la página
+            intermedia de descifrado E2EE. */}
       </Route>
       
       <Route path="*" element={<NotFoundPage />} />

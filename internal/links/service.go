@@ -30,6 +30,9 @@ var (
 	ErrUnauthorized        = errors.New("unauthorized")
 	ErrInvalidPrivacyMode  = errors.New("invalid privacy mode")
 	ErrE2EEPayloadRequired = errors.New("E2EE payload required for private links")
+	ErrInvalidPayload      = errors.New("invalid link payload")
+	ErrInvalidStatus       = errors.New("invalid status")
+	ErrNotE2EELink         = errors.New("not an E2EE link")
 )
 
 const (
@@ -76,24 +79,24 @@ type QuickLinkPayload struct {
 }
 
 type E2EELinkPayload struct {
-	Ciphertext     string `json:"ciphertext"`
-	Nonce          string `json:"nonce"`
-	FormatVersion  int    `json:"format_version"`
+	Ciphertext    string `json:"ciphertext"`
+	Nonce         string `json:"nonce"`
+	FormatVersion int    `json:"format_version"`
 }
 
 type LinkService struct {
-	db          *pgxpool.Pool
-	cfg         *platform.Config
+	db           *pgxpool.Pool
+	cfg          *platform.Config
 	quickLinkKey []byte
 	keyVersion   string
 }
 
 func NewService(db *pgxpool.Pool, cfg *platform.Config) *LinkService {
 	return &LinkService{
-		db:            db,
-		cfg:           cfg,
-		quickLinkKey:  cfg.QuickLinkEncryptionKey,
-		keyVersion:    cfg.QuickLinkKeyVersion,
+		db:           db,
+		cfg:          cfg,
+		quickLinkKey: cfg.QuickLinkEncryptionKey,
+		keyVersion:   cfg.QuickLinkKeyVersion,
 	}
 }
 
@@ -135,7 +138,7 @@ func (s *LinkService) Create(ctx context.Context, ownerUserID *string, req Creat
 	case PrivacyModeQuick:
 		payload, ok := req.Payload.(QuickLinkPayload)
 		if !ok {
-			return nil, errors.New("invalid payload for quick link")
+			return nil, ErrInvalidPayload
 		}
 		// Validate destination URL
 		if err := validateDestinationURL(payload.Destination); err != nil {
@@ -154,20 +157,9 @@ func (s *LinkService) Create(ctx context.Context, ownerUserID *string, req Creat
 		if !ok {
 			return nil, ErrE2EEPayloadRequired
 		}
-		// Decode client-provided ciphertext and nonce
-		ct, err := crypto.DecodeBase64(payload.Ciphertext)
+		ct, n, err := decodeE2EEPayload(payload)
 		if err != nil {
-			return nil, fmt.Errorf("decode ciphertext: %w", err)
-		}
-		n, err := crypto.DecodeBase64(payload.Nonce)
-		if err != nil {
-			return nil, fmt.Errorf("decode nonce: %w", err)
-		}
-		if len(n) != crypto.NonceSize {
-			return nil, fmt.Errorf("invalid nonce size: expected %d, got %d", crypto.NonceSize, len(n))
-		}
-		if payload.FormatVersion != 1 {
-			return nil, fmt.Errorf("unsupported format version: %d", payload.FormatVersion)
+			return nil, err
 		}
 		ciphertext = ct
 		nonce = n
@@ -200,8 +192,7 @@ func (s *LinkService) Create(ctx context.Context, ownerUserID *string, req Creat
 		link.CreatedAt, link.UpdatedAt).Scan(&link.ID)
 
 	if err != nil {
-		// Check for unique constraint violation
-		if isUniqueViolation(err) {
+		if platform.IsUniqueViolation(err) {
 			return nil, ErrAliasExists
 		}
 		return nil, fmt.Errorf("insert link: %w", err)
@@ -210,28 +201,28 @@ func (s *LinkService) Create(ctx context.Context, ownerUserID *string, req Creat
 	return link, nil
 }
 
-func (s *LinkService) GetByCode(ctx context.Context, code string) (*Link, error) {
+const linkColumns = `id, code, owner_user_id, privacy_mode, payload_ciphertext, payload_nonce,
+	encryption_key_version, status, expires_at, max_uses, use_count, created_at, updated_at, deleted_at`
+
+type rowScanner interface {
+	Scan(dest ...any) error
+}
+
+// scanLink lee una fila de links (columnas de linkColumns) y aplica los
+// nulos. Lo comparten GetByCode, GetByID y List.
+func scanLink(s rowScanner) (*Link, error) {
 	link := &Link{}
 	var ownerID sql.NullString
 	var expiresAt sql.NullTime
 	var maxUses sql.NullInt64
 	var deletedAt sql.NullTime
 
-	err := s.db.QueryRow(ctx, `
-		SELECT id, code, owner_user_id, privacy_mode, payload_ciphertext, payload_nonce,
-			encryption_key_version, status, expires_at, max_uses, use_count, created_at, updated_at, deleted_at
-		FROM links WHERE code = $1
-	`, code).Scan(
+	if err := s.Scan(
 		&link.ID, &link.Code, &ownerID, &link.PrivacyMode, &link.PayloadCiphertext, &link.PayloadNonce,
 		&link.EncryptionKeyVersion, &link.Status, &expiresAt, &maxUses, &link.UseCount,
 		&link.CreatedAt, &link.UpdatedAt, &deletedAt,
-	)
-
-	if err == pgx.ErrNoRows {
-		return nil, ErrLinkNotFound
-	}
-	if err != nil {
-		return nil, fmt.Errorf("query link: %w", err)
+	); err != nil {
+		return nil, err
 	}
 
 	if ownerID.Valid {
@@ -246,7 +237,17 @@ func (s *LinkService) GetByCode(ctx context.Context, code string) (*Link, error)
 	if deletedAt.Valid {
 		link.DeletedAt = &deletedAt.Time
 	}
+	return link, nil
+}
 
+func (s *LinkService) GetByCode(ctx context.Context, code string) (*Link, error) {
+	link, err := scanLink(s.db.QueryRow(ctx, `SELECT `+linkColumns+` FROM links WHERE code = $1`, code))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrLinkNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("query link: %w", err)
+	}
 	return link, nil
 }
 
@@ -254,42 +255,13 @@ func (s *LinkService) GetByID(ctx context.Context, id string) (*Link, error) {
 	if !validUUID(id) {
 		return nil, ErrLinkNotFound
 	}
-	link := &Link{}
-	var ownerID sql.NullString
-	var expiresAt sql.NullTime
-	var maxUses sql.NullInt64
-	var deletedAt sql.NullTime
-
-	err := s.db.QueryRow(ctx, `
-		SELECT id, code, owner_user_id, privacy_mode, payload_ciphertext, payload_nonce,
-			encryption_key_version, status, expires_at, max_uses, use_count, created_at, updated_at, deleted_at
-		FROM links WHERE id = $1::uuid
-	`, id).Scan(
-		&link.ID, &link.Code, &ownerID, &link.PrivacyMode, &link.PayloadCiphertext, &link.PayloadNonce,
-		&link.EncryptionKeyVersion, &link.Status, &expiresAt, &maxUses, &link.UseCount,
-		&link.CreatedAt, &link.UpdatedAt, &deletedAt,
-	)
-
-	if err == pgx.ErrNoRows {
+	link, err := scanLink(s.db.QueryRow(ctx, `SELECT `+linkColumns+` FROM links WHERE id = $1::uuid`, id))
+	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrLinkNotFound
 	}
 	if err != nil {
 		return nil, fmt.Errorf("query link: %w", err)
 	}
-
-	if ownerID.Valid {
-		link.OwnerUserID = &ownerID.String
-	}
-	if expiresAt.Valid {
-		link.ExpiresAt = &expiresAt.Time
-	}
-	if maxUses.Valid {
-		link.MaxUses = &maxUses.Int64
-	}
-	if deletedAt.Valid {
-		link.DeletedAt = &deletedAt.Time
-	}
-
 	return link, nil
 }
 
@@ -321,12 +293,11 @@ func (s *LinkService) List(ctx context.Context, ownerUserID string, page, perPag
 	// Get links
 	offset := (page - 1) * perPage
 	query := fmt.Sprintf(`
-		SELECT id, code, owner_user_id, privacy_mode, payload_ciphertext, payload_nonce,
-			encryption_key_version, status, expires_at, max_uses, use_count, created_at, updated_at, deleted_at
+		SELECT %s
 		FROM links %s
 		ORDER BY created_at DESC
 		LIMIT $%d OFFSET $%d
-	`, where, argIdx, argIdx+1)
+	`, linkColumns, where, argIdx, argIdx+1)
 	args = append(args, perPage, offset)
 
 	rows, err := s.db.Query(ctx, query, args...)
@@ -337,35 +308,14 @@ func (s *LinkService) List(ctx context.Context, ownerUserID string, page, perPag
 
 	links := make([]*Link, 0, perPage)
 	for rows.Next() {
-		link := &Link{}
-		var ownerID sql.NullString
-		var expiresAt sql.NullTime
-		var maxUses sql.NullInt64
-		var deletedAt sql.NullTime
-
-		err := rows.Scan(
-			&link.ID, &link.Code, &ownerID, &link.PrivacyMode, &link.PayloadCiphertext, &link.PayloadNonce,
-			&link.EncryptionKeyVersion, &link.Status, &expiresAt, &maxUses, &link.UseCount,
-			&link.CreatedAt, &link.UpdatedAt, &deletedAt,
-		)
+		link, err := scanLink(rows)
 		if err != nil {
 			return nil, 0, fmt.Errorf("scan link: %w", err)
 		}
-
-		if ownerID.Valid {
-			link.OwnerUserID = &ownerID.String
-		}
-		if expiresAt.Valid {
-			link.ExpiresAt = &expiresAt.Time
-		}
-		if maxUses.Valid {
-			link.MaxUses = &maxUses.Int64
-		}
-		if deletedAt.Valid {
-			link.DeletedAt = &deletedAt.Time
-		}
-
 		links = append(links, link)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, 0, fmt.Errorf("iterate links: %w", err)
 	}
 
 	return links, total, nil
@@ -389,7 +339,7 @@ func (s *LinkService) Update(ctx context.Context, id, userID string, req UpdateL
 
 	if req.Status != "" {
 		if req.Status != LinkStatusActive && req.Status != LinkStatusDisabled {
-			return nil, errors.New("invalid status")
+			return nil, ErrInvalidStatus
 		}
 		setParts = append(setParts, fmt.Sprintf("status = $%d", argIdx))
 		args = append(args, req.Status)
@@ -414,7 +364,7 @@ func (s *LinkService) Update(ctx context.Context, id, userID string, req UpdateL
 		case PrivacyModeQuick:
 			payload, ok := req.Payload.(QuickLinkPayload)
 			if !ok {
-				return nil, errors.New("invalid payload for quick link")
+				return nil, ErrInvalidPayload
 			}
 			if err := validateDestinationURL(payload.Destination); err != nil {
 				return nil, err
@@ -431,13 +381,9 @@ func (s *LinkService) Update(ctx context.Context, id, userID string, req UpdateL
 			if !ok {
 				return nil, ErrE2EEPayloadRequired
 			}
-			ct, err := crypto.DecodeBase64(payload.Ciphertext)
+			ct, n, err := decodeE2EEPayload(payload)
 			if err != nil {
-				return nil, fmt.Errorf("decode ciphertext: %w", err)
-			}
-			n, err := crypto.DecodeBase64(payload.Nonce)
-			if err != nil {
-				return nil, fmt.Errorf("decode nonce: %w", err)
+				return nil, err
 			}
 			setParts = append(setParts, fmt.Sprintf("payload_ciphertext = $%d, payload_nonce = $%d", argIdx, argIdx+1))
 			args = append(args, ct, n)
@@ -518,6 +464,9 @@ func (s *LinkService) GetStats(ctx context.Context, id, userID string) (*LinkSta
 		}
 		daily = append(daily, ds)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate stats: %w", err)
+	}
 
 	return &LinkStats{
 		LinkID:      id,
@@ -533,7 +482,7 @@ func (s *LinkService) GetCiphertext(ctx context.Context, code string) (*Cipherte
 	}
 
 	if link.PrivacyMode != PrivacyModeE2EE {
-		return nil, errors.New("not an E2EE link")
+		return nil, ErrNotE2EELink
 	}
 
 	if link.Status != LinkStatusActive {
@@ -549,14 +498,14 @@ func (s *LinkService) GetCiphertext(ctx context.Context, code string) (*Cipherte
 	}
 
 	return &CiphertextResponse{
-		Code:             link.Code,
-		Ciphertext:       crypto.EncodeBase64(link.PayloadCiphertext),
-		Nonce:            crypto.EncodeBase64(link.PayloadNonce),
-		FormatVersion:    1,
-		PrivacyMode:      link.PrivacyMode,
-		ExpiresAt:        link.ExpiresAt,
-		MaxUses:          link.MaxUses,
-		UseCount:         link.UseCount,
+		Code:          link.Code,
+		Ciphertext:    crypto.EncodeBase64(link.PayloadCiphertext),
+		Nonce:         crypto.EncodeBase64(link.PayloadNonce),
+		FormatVersion: 1,
+		PrivacyMode:   link.PrivacyMode,
+		ExpiresAt:     link.ExpiresAt,
+		MaxUses:       link.MaxUses,
+		UseCount:      link.UseCount,
 	}, nil
 }
 
@@ -614,26 +563,39 @@ func validateDestinationURL(rawURL string) error {
 	if err != nil {
 		return ErrInvalidURL
 	}
+	// Lista blanca de esquemas: bloquea javascript:, data:, file:, etc.
 	if u.Scheme != "https" && u.Scheme != "http" {
 		return ErrInvalidScheme
 	}
 	if u.Host == "" {
 		return ErrInvalidURL
 	}
-	// Block dangerous schemes
-	dangerous := []string{"javascript:", "data:", "file:", "ftp:", "mailto:", "tel:"}
-	lower := strings.ToLower(rawURL)
-	for _, d := range dangerous {
-		if strings.HasPrefix(lower, d) {
-			return ErrInvalidScheme
-		}
+	// Sin credenciales embebidas (user:pass@host): confunden al visitante
+	// y son una técnica habitual de phishing.
+	if u.User != nil {
+		return ErrInvalidURL
 	}
 	return nil
 }
 
-func isUniqueViolation(err error) bool {
-	// Check for PostgreSQL unique violation error code 23505
-	return strings.Contains(err.Error(), "duplicate key") || strings.Contains(err.Error(), "23505")
+// decodeE2EEPayload valida y decodifica un payload E2EE del cliente.
+// Lo comparten Create y Update para que ambas rutas validen igual.
+func decodeE2EEPayload(payload E2EELinkPayload) (ciphertext, nonce []byte, err error) {
+	if payload.FormatVersion != 1 {
+		return nil, nil, fmt.Errorf("unsupported format version: %d", payload.FormatVersion)
+	}
+	ct, err := crypto.DecodeBase64(payload.Ciphertext)
+	if err != nil {
+		return nil, nil, fmt.Errorf("decode ciphertext: %w", err)
+	}
+	n, err := crypto.DecodeBase64(payload.Nonce)
+	if err != nil {
+		return nil, nil, fmt.Errorf("decode nonce: %w", err)
+	}
+	if len(n) != crypto.NonceSize {
+		return nil, nil, fmt.Errorf("invalid nonce size: expected %d, got %d", crypto.NonceSize, len(n))
+	}
+	return ct, n, nil
 }
 
 func validUUID(id string) bool {
@@ -673,12 +635,12 @@ type DailyStat struct {
 }
 
 type CiphertextResponse struct {
-	Code          string     `json:"code"`
-	Ciphertext    string     `json:"ciphertext"`
-	Nonce         string     `json:"nonce"`
-	FormatVersion int        `json:"format_version"`
+	Code          string      `json:"code"`
+	Ciphertext    string      `json:"ciphertext"`
+	Nonce         string      `json:"nonce"`
+	FormatVersion int         `json:"format_version"`
 	PrivacyMode   PrivacyMode `json:"privacy_mode"`
-	ExpiresAt     *time.Time `json:"expires_at,omitempty"`
-	MaxUses       *int64     `json:"max_uses,omitempty"`
-	UseCount      int64      `json:"use_count"`
+	ExpiresAt     *time.Time  `json:"expires_at,omitempty"`
+	MaxUses       *int64      `json:"max_uses,omitempty"`
+	UseCount      int64       `json:"use_count"`
 }

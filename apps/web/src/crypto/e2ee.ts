@@ -14,16 +14,6 @@ export interface DecryptedData {
   expires_at?: string
 }
 
-function base64UrlToBytes(b64: string): Uint8Array<ArrayBuffer> {
-  const padded = b64.replace(/-/g, '+').replace(/_/g, '/')
-  const pad = 4 - (padded.length % 4)
-  const str = padded + (pad < 4 ? '='.repeat(pad) : '')
-  const binary = atob(str)
-  const bytes = new Uint8Array(binary.length)
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
-  return bytes
-}
-
 function bytesToBase64Url(bytes: Uint8Array): string {
   const binary = Array.from(bytes, b => String.fromCharCode(b)).join('')
   return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
@@ -51,22 +41,9 @@ export async function encryptPrivateLink(
   }
 }
 
-export async function decryptPrivateLink(
-  payload: EncryptedPayload,
-  contentKey: CryptoKey
-): Promise<DecryptedData> {
-  const ciphertext = base64UrlToBytes(payload.ciphertext)
-  const nonce = base64UrlToBytes(payload.nonce)
-
-  const plaintext = await crypto.subtle.decrypt(
-    { name: 'AES-GCM', iv: nonce },
-    contentKey,
-    ciphertext
-  )
-
-  const decoder = new TextDecoder()
-  return JSON.parse(decoder.decode(plaintext)) as DecryptedData
-}
+// Nota: el descifrado de enlaces privados al abrirlos lo hace la página
+// intermedia que sirve la API (/r/assets/decrypt.js), no este módulo.
+// Aquí solo vive el cifrado al crear enlaces.
 
 export async function generateContentKey(): Promise<CryptoKey> {
   return crypto.subtle.generateKey(
@@ -81,22 +58,5 @@ export async function exportKey(key: CryptoKey): Promise<string> {
   return bytesToBase64Url(new Uint8Array(raw))
 }
 
-export async function importKey(b64: string): Promise<CryptoKey> {
-  const raw = base64UrlToBytes(b64)
-  return crypto.subtle.importKey('raw', raw, { name: 'AES-GCM', length: 256 }, false, ['decrypt'])
-}
-
-// Key in URL fragment: https://ld.example/r/AbC123#k=BASE64URL_KEY
-export function extractKeyFromFragment(): string | null {
-  const fragment = window.location.hash.substring(1)
-  const params = new URLSearchParams(fragment)
-  return params.get('k') || null
-}
-
-export function clearFragment(): void {
-  try {
-    history.replaceState(null, '', window.location.pathname + window.location.search)
-  } catch {
-    // Ignore
-  }
-}
+// La clave de un enlace privado viaja en el fragmento de su URL:
+// https://tu-dominio.com/r/AbC123#k=BASE64URL_KEY

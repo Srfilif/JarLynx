@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LinkDrop - Private Link</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+               display: flex; align-items: center; justify-content: center; min-height: 100vh;
+               background: #f5f5f5; color: #333; padding: 20px; }
+        .container { background: white; padding: 40px; border-radius: 8px;
+                     box-shadow: 0 2px 10px rgba(0,0,0,0.1); max-width: 400px; width: 100%; text-align: center; }
+        h1 { color: #2563eb; margin-bottom: 16px; font-size: 24px; }
+        p { margin-bottom: 24px; line-height: 1.6; color: #666; }
+        .loading { display: flex; align-items: center; justify-content: center; gap: 12px; }
+        .spinner { width: 24px; height: 24px; border: 3px solid #e5e7eb; border-top-color: #2563eb;
+                   border-radius: 50%; animation: spin 1s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .error { color: #dc2626; display: none; }
+        .link-info { background: #f9fafb; padding: 16px; border-radius: 6px; margin-top: 24px;
+                     font-size: 14px; color: #6b7280; text-align: left; }
+        .link-info code { background: #e5e7eb; padding: 2px 6px; border-radius: 4px; }
+    </style>
+</head>
+<body>
+    <div class="container" id="e2ee-app"
+         data-code="{{.Code}}"
+         data-ciphertext="{{.Ciphertext}}"
+         data-nonce="{{.Nonce}}">
+        <h1>&#128272; Private Link</h1>
+        <p>Decrypting link destination...</p>
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <span>Decrypting with your key</span>
+        </div>
+        <p class="error" id="error"></p>
+        <div class="link-info">
+            <strong>Link:</strong> <code>{{.Code}}</code><br>
+            <strong>Mode:</strong> End-to-End Encrypted
+        </div>
+    </div>
+    <script src="/r/assets/decrypt.js" defer></script>
+</body>
+</html>

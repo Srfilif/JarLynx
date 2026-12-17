@@ -29,13 +29,3 @@ export interface LinkStatsResponse {
   daily_stats: DailyStat[]
 }
 
-export interface CiphertextResponse {
-  code: string
-  ciphertext: string
-  nonce: string
-  format_version: number
-  privacy_mode: 'quick' | 'e2ee'
-  expires_at: string | null
-  max_uses: number | null
-  use_count: number
-}
