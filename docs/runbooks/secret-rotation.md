@@ -36,12 +36,12 @@ openssl rand -base64 32
 ### Verification
 ```bash
 # Check new cookies being issued
-curl -v https://api.linkdrop.example.com/api/v1/auth/login \
+curl -v https://api.jarlynx.example.com/api/v1/auth/login \
   -H "Content-Type: application/json" \
   -d '{"email":"test@example.com","password":"password123"}' \
   2>&1 | grep -i "set-cookie"
 
-# Should see __Host-linkdrop_session=... with new signature
+# Should see __Host-jarlynx_session=... with new signature
 ```
 
 ### Rollback
@@ -108,7 +108,7 @@ openssl rand -base64 32
 # Output: NEW_DB_PASSWORD
 
 # 2. Update PostgreSQL user
-psql -U postgres -c "ALTER USER linkdrop PASSWORD 'NEW_DB_PASSWORD';"
+psql -U postgres -c "ALTER USER jarlynx PASSWORD 'NEW_DB_PASSWORD';"
 
 # 3. Update Coolify secret db_password
 # Coolify UI → Secrets → db_password → Update value
@@ -117,13 +117,13 @@ psql -U postgres -c "ALTER USER linkdrop PASSWORD 'NEW_DB_PASSWORD';"
 # coolify service redeploy api
 
 # 5. Verify connections
-docker logs linkdrop-api | grep -i "database connected"
+docker logs jarlynx-api | grep -i "database connected"
 ```
 
 ### Verification
 ```bash
 # Test connection
-psql "postgres://linkdrop:NEW_DB_PASSWORD@host:5432/linkdrop" -c "SELECT 1"
+psql "postgres://jarlynx:NEW_DB_PASSWORD@host:5432/jarlynx" -c "SELECT 1"
 ```
 
 ### Rollback

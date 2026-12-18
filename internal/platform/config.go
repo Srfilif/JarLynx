@@ -63,7 +63,7 @@ func LoadConfig() (*Config, error) {
 		SMTPPort:               getEnvInt("SMTP_PORT", 587),
 		SMTPUsername:           getEnv("SMTP_USERNAME", ""),
 		SMTPPassword:           getEnv("SMTP_PASSWORD", ""),
-		SMTPFrom:               getEnv("SMTP_FROM", "LinkDrop <noreply@linkdrop.example.com>"),
+		SMTPFrom:               getEnv("SMTP_FROM", "JarLynx <noreply@jarlynx.example.com>"),
 		SMTPTLS:                getEnvBool("SMTP_TLS", true),
 		RunMigrations:          getEnvBool("RUN_MIGRATIONS", false),
 		GeoIPDBPath:            getEnv("GEOIP_DB_PATH", ""),

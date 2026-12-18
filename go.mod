@@ -1,4 +1,4 @@
-module linkdrop
+module jarlynx
 
 go 1.26.0
 

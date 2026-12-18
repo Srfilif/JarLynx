@@ -1,10 +1,10 @@
-# LinkDrop Makefile
+# JarLynx Makefile
 
 .PHONY: help build test lint fmt migrate-up migrate-down dev-up dev-down dev-logs
 
 # Default target
 help:
-	@echo "LinkDrop - Privacy-first URL shortener"
+	@echo "JarLynx - Privacy-first URL shortener"
 	@echo ""
 	@echo "Available targets:"
 	@echo "  build           Build all services"
@@ -24,7 +24,7 @@ build: build-api build-web
 
 build-api:
 	@echo "Building API..."
-	@CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -o bin/linkdrop-api ./cmd/api
+	@CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -o bin/jarlynx-api ./cmd/api
 
 build-web:
 	@echo "Building Web..."
@@ -112,14 +112,14 @@ clean:
 
 # Database
 db-shell:
-	@docker compose exec db psql -U linkdrop -d linkdrop
+	@docker compose exec db psql -U jarlynx -d jarlynx
 
 db-backup:
-	@docker compose exec db pg_dump -U linkdrop linkdrop > backup_$(shell date +%Y%m%d_%H%M%S).sql
+	@docker compose exec db pg_dump -U jarlynx jarlynx > backup_$(shell date +%Y%m%d_%H%M%S).sql
 
 db-restore:
 	@read -p "Backup file: " file; \
-	docker compose exec -T db psql -U linkdrop -d linkdrop < "$$file"
+	docker compose exec -T db psql -U jarlynx -d jarlynx < "$$file"
 
 # Run API locally (with hot reload via air)
 dev-api:
@@ -138,14 +138,14 @@ security-scan:
 
 # Docker
 docker-build:
-	@docker build -f deployments/docker/Dockerfile.api -t linkdrop-api:latest .
-	@docker build -f deployments/docker/Dockerfile.web -t linkdrop-web:latest .
+	@docker build -f deployments/docker/Dockerfile.api -t jarlynx-api:latest .
+	@docker build -f deployments/docker/Dockerfile.web -t jarlynx-web:latest .
 
 docker-push:
-	@docker tag linkdrop-api:latest $(REGISTRY)/linkdrop-api:$(VERSION)
-	@docker tag linkdrop-web:latest $(REGISTRY)/linkdrop-web:$(VERSION)
-	@docker push $(REGISTRY)/linkdrop-api:$(VERSION)
-	@docker push $(REGISTRY)/linkdrop-web:$(VERSION)
+	@docker tag jarlynx-api:latest $(REGISTRY)/jarlynx-api:$(VERSION)
+	@docker tag jarlynx-web:latest $(REGISTRY)/jarlynx-web:$(VERSION)
+	@docker push $(REGISTRY)/jarlynx-api:$(VERSION)
+	@docker push $(REGISTRY)/jarlynx-web:$(VERSION)
 
 # Install tools
 install-tools:

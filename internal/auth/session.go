@@ -150,7 +150,7 @@ type CookieConfig struct {
 
 func DefaultCookieConfig(baseURL string) CookieConfig {
 	return CookieConfig{
-		Name:     "__Host-linkdrop_session",
+		Name:     "__Host-jarlynx_session",
 		Path:     "/",
 		MaxAge:   86400, // 24 hours
 		Secure:   true,

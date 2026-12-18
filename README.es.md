@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/screenshots/banner.png" alt="LinkDrop — Enlaces cortos. Privacidad por diseño." width="100%">
+  <img src="docs/screenshots/banner.png" alt="JarLynx — Enlaces cortos. Privacidad por diseño." width="100%">
 </p>
 
 <p align="center">
@@ -28,9 +28,9 @@
 
 ---
 
-## ¿Qué es LinkDrop?
+## ¿Qué es JarLynx?
 
-LinkDrop (el nombre lo dice: sueltas un enlace largo y obtienes uno corto) es un acortador de URLs con dos
+JarLynx (el nombre lo dice: sueltas un enlace largo y obtienes uno corto) es un acortador de URLs con dos
 modos de privacidad fundamentalmente distintos. Los **enlaces rápidos** se cifran en reposo en el servidor
 y redirigen al instante. Los **enlaces privados** se cifran de extremo a extremo en tu navegador: el destino
 nunca llega al servidor, y la clave de descifrado viaja en el fragmento de la URL (`#k=...`), que los
@@ -42,7 +42,7 @@ abuso y una pipeline de CI que construye ambas imágenes Docker. Sin datos falso
 de documentar lo que *no* está hecho.
 
 <p align="center">
-  <img src="docs/screenshots/home.png" alt="Página principal de LinkDrop con el formulario de creación" width="49%">
+  <img src="docs/screenshots/home.png" alt="Página principal de JarLynx con el formulario de creación" width="49%">
   <img src="docs/screenshots/dashboard.png" alt="Panel con enlaces rápidos y privados" width="49%">
   <img src="docs/screenshots/link-detail.png" alt="Detalle de enlace con estadísticas" width="49%">
   <img src="docs/screenshots/login.png" alt="Página de inicio de sesión" width="49%">
@@ -86,7 +86,7 @@ Requisitos: **Go 1.26+**, **Node.js 20+** y **Docker** (para PostgreSQL y el sta
 
 ```bash
 git clone https://github.com/SrFilif/linkdrop.git
-cd linkdrop
+cd jarlynx
 docker compose up -d                       # db :5432 · api :8080 · web :3000 · mailhog :8025
 ```
 
@@ -151,7 +151,7 @@ flowchart LR
 | CI | GitHub Actions (vet + formato + tests + build, lint + tests + build, ambas imágenes Docker), Dependabot |
 
 ```
-linkdrop/
+jarlynx/
 ├── apps/web/             Cliente React (modules/auth, modules/links, lib/, crypto/)
 ├── cmd/api/              Servidor HTTP, rutas y cableado (un solo binario)
 ├── internal/
@@ -234,7 +234,7 @@ y funcionalidades. Empieza por **[CONTRIBUTING.md](CONTRIBUTING.md)** y el
 
 ## 📄 Licencia
 
-El código se publica bajo la **[Licencia MIT](LICENSE)**. El nombre *LinkDrop* y su logotipo no están
+El código se publica bajo la **[Licencia MIT](LICENSE)**. El nombre *JarLynx* y su logotipo no están
 licenciados para usarse como identidad de otro proyecto.
 
 ## 👤 Créditos
@@ -242,7 +242,7 @@ licenciados para usarse como identidad de otro proyecto.
 Creado y mantenido por **Andres Felipe Angel Imbacuan** ([**Srfilif**](https://github.com/Srfilif)) —
 [**www.srfilif.dev**](https://www.srfilif.dev).
 
-Si LinkDrop te resulta útil, o eres un reclutador o ingeniero a quien le gustaría hablar sobre el código,
+Si JarLynx te resulta útil, o eres un reclutador o ingeniero a quien le gustaría hablar sobre el código,
 me encantaría saber de ti: ⭐ el repositorio, abre un issue o saluda desde el sitio web.
 
 Construido con ayuda de la comunidad de código abierto: Go, Chi, React, PostgreSQL, Tailwind CSS, Vite y

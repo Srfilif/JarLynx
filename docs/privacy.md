@@ -1,8 +1,8 @@
-# LinkDrop Privacy Policy
+# JarLynx Privacy Policy
 
 **Effective Date:** 2026-11-02  
 **Version:** 1.0  
-**Contact:** privacy@linkdrop.example.com
+**Contact:** privacy@jarlynx.example.com
 
 ---
 
@@ -141,7 +141,7 @@ We do **not** sell, rent, or share personal data with third parties for marketin
 - **Objection:** Opt out of analytics (delete account)
 - **No automated decision-making** with legal effect
 
-Contact: privacy@linkdrop.example.com
+Contact: privacy@jarlynx.example.com
 
 ---
 
@@ -169,7 +169,7 @@ Subprocessors listed in [Data Processing Addendum](docs/dpa.md) (if applicable).
 
 ## 10. Children's Privacy
 
-LinkDrop is not directed at children under 16. We do not knowingly collect data from children. If discovered, we delete immediately.
+JarLynx is not directed at children under 16. We do not knowingly collect data from children. If discovered, we delete immediately.
 
 ---
 
@@ -196,6 +196,6 @@ We are transparent about these limits. For highest sensitivity, consider a nativ
 
 ## 13. Contact
 
-**Data Protection Officer:** dpo@linkdrop.example.com  
-**General Privacy:** privacy@linkdrop.example.com  
-**Abuse:** abuse@linkdrop.example.com
+**Data Protection Officer:** dpo@jarlynx.example.com  
+**General Privacy:** privacy@jarlynx.example.com  
+**Abuse:** abuse@jarlynx.example.com

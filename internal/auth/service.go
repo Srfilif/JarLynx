@@ -18,7 +18,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/crypto/argon2"
 
-	"linkdrop/internal/platform"
+	"jarlynx/internal/platform"
 )
 
 var (

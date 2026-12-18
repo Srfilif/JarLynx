@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/screenshots/banner.png" alt="LinkDrop — Short links. Private by design." width="100%">
+  <img src="docs/screenshots/banner.png" alt="JarLynx — Short links. Private by design." width="100%">
 </p>
 
 <p align="center">
@@ -28,9 +28,9 @@
 
 ---
 
-## What is LinkDrop?
+## What is JarLynx?
 
-LinkDrop (the name says it: drop a long link, get a short one) is a privacy-first URL shortener with two
+JarLynx (the name says it: drop a long link, get a short one) is a privacy-first URL shortener with two
 fundamentally different privacy modes. **Quick Links** are encrypted at rest on the server and redirect
 instantly. **Private Links** are encrypted end-to-end in your browser: the destination never reaches the
 server, and the decryption key travels in the URL fragment (`#k=...`), which browsers never send over the
@@ -41,7 +41,7 @@ versioned AES-256-GCM encryption on both sides, an abuse-reporting channel, and 
 both Docker images. No fake data — and a deliberate habit of documenting what is *not* done.
 
 <p align="center">
-  <img src="docs/screenshots/home.png" alt="LinkDrop home with the link creation form" width="49%">
+  <img src="docs/screenshots/home.png" alt="JarLynx home with the link creation form" width="49%">
   <img src="docs/screenshots/dashboard.png" alt="Dashboard with quick and private links" width="49%">
   <img src="docs/screenshots/link-detail.png" alt="Link detail with statistics" width="49%">
   <img src="docs/screenshots/login.png" alt="Sign-in page" width="49%">
@@ -82,7 +82,7 @@ Requirements: **Go 1.26+**, **Node.js 20+**, and **Docker** (for PostgreSQL and 
 
 ```bash
 git clone https://github.com/SrFilif/linkdrop.git
-cd linkdrop
+cd jarlynx
 docker compose up -d                       # db :5432 · api :8080 · web :3000 · mailhog :8025
 ```
 
@@ -146,7 +146,7 @@ flowchart LR
 | CI | GitHub Actions (vet + format + tests + build, lint + tests + build, both Docker images), Dependabot |
 
 ```
-linkdrop/
+jarlynx/
 ├── apps/web/             React client (modules/auth, modules/links, lib/, crypto/)
 ├── cmd/api/              HTTP server, routing and wiring (single binary)
 ├── internal/
@@ -224,7 +224,7 @@ Found a vulnerability? Please follow **[SECURITY.md](SECURITY.md)** instead of o
 
 ## 📄 License
 
-Code is released under the **[MIT License](LICENSE)**. The name *LinkDrop* and its logo are not licensed
+Code is released under the **[MIT License](LICENSE)**. The name *JarLynx* and its logo are not licensed
 for use as another project's identity.
 
 ## 👤 Credits
@@ -232,7 +232,7 @@ for use as another project's identity.
 Created and maintained by **Andres Felipe Angel Imbacuan** ([**Srfilif**](https://github.com/Srfilif)) —
 [**www.srfilif.dev**](https://www.srfilif.dev).
 
-If LinkDrop is useful to you, or you are a recruiter or engineer who would like to talk about the code, I
+If JarLynx is useful to you, or you are a recruiter or engineer who would like to talk about the code, I
 would love to hear from you: ⭐ the repository, open an issue, or say hello through the website.
 
 Built with the help of the open source community: Go, Chi, React, PostgreSQL, Tailwind CSS, Vite and

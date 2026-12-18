@@ -23,7 +23,7 @@ jobs:
       - name: Test
         run: go test ./...
       - name: Build API
-        run: CGO_ENABLED=0 go build -o /tmp/linkdrop-api ./cmd/api
+        run: CGO_ENABLED=0 go build -o /tmp/jarlynx-api ./cmd/api
 
   web:
     name: Web (build)
@@ -53,9 +53,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build API image
-        run: docker build -f deployments/docker/Dockerfile.api -t linkdrop-api:ci .
+        run: docker build -f deployments/docker/Dockerfile.api -t jarlynx-api:ci .
       - name: Build Web image
-        run: docker build -f deployments/docker/Dockerfile.web -t linkdrop-web:ci .
+        run: docker build -f deployments/docker/Dockerfile.web -t jarlynx-web:ci .
       - name: Validate production compose
         run: docker compose -f docker-compose.prod.yml config -q
         env:

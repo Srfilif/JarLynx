@@ -14,8 +14,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"linkdrop/internal/crypto"
-	"linkdrop/internal/platform"
+	"jarlynx/internal/crypto"
+	"jarlynx/internal/platform"
 )
 
 var (

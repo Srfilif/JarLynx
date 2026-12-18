@@ -20,11 +20,11 @@ import (
 	_ "github.com/joho/godotenv/autoload"
 	"github.com/pressly/goose/v3"
 
-	"linkdrop/internal/auth"
-	"linkdrop/internal/links"
-	"linkdrop/internal/platform"
-	"linkdrop/internal/redirect"
-	"linkdrop/migrations"
+	"jarlynx/internal/auth"
+	"jarlynx/internal/links"
+	"jarlynx/internal/platform"
+	"jarlynx/internal/redirect"
+	"jarlynx/migrations"
 )
 
 const (

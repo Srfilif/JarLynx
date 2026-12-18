@@ -1,4 +1,4 @@
-# LinkDrop Threat Model
+# JarLynx Threat Model
 
 **Version:** 1.0  
 **Status:** Living document  
@@ -155,7 +155,7 @@ Each entry maps to automated tests where possible.
 | Aspect | Detail |
 |--------|--------|
 | **Adversary** | ADV1, ADV2 |
-| **Vector** | Malicious site submits forms to LinkDrop API using victim's cookies |
+| **Vector** | Malicious site submits forms to JarLynx API using victim's cookies |
 | **Impact** | Unauthorized link creation, deletion, settings changes |
 | **Mitigations** | M1: `SameSite=Strict` cookies (primary defense)<br>M2: Double-submit cookie pattern or header check for mutable endpoints<br>M3: `Origin`/`Referer` validation on state-changing requests<br>M4: No cookie-based auth for E2EE ciphertext retrieval (public) |
 | **Residual Risk** | Very low — SameSite=Strict blocks cross-origin cookie send |

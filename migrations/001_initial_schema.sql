@@ -1,4 +1,4 @@
--- LinkDrop Initial Migration
+-- JarLynx Initial Migration
 -- Version: 1.0
 -- Description: Create core tables for users, sessions, links, events, and abuse reports
 

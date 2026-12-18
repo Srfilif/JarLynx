@@ -33,8 +33,8 @@ npx vitest run
 npm run build
 
 # Imágenes Docker
-docker build -f deployments/docker/Dockerfile.api -t linkdrop-api:dev .
-docker build -f deployments/docker/Dockerfile.web -t linkdrop-web:dev .
+docker build -f deployments/docker/Dockerfile.api -t jarlynx-api:dev .
+docker build -f deployments/docker/Dockerfile.web -t jarlynx-web:dev .
 ```
 
 ## Convenciones

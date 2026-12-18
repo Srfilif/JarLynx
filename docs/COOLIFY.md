@@ -1,6 +1,6 @@
 # Despliegue en Coolify
 
-Guía para desplegar LinkDrop en Coolify con Docker Compose.
+Guía para desplegar JarLynx en Coolify con Docker Compose.
 Archivo de producción: `docker-compose.prod.yml` (raíz del repo).
 Referencia de variables: `.env.production.example`.
 
@@ -27,13 +27,13 @@ Internet ──HTTPS──> Coolify (Traefik) ──> web (nginx, puerto 80)
 
 ### 1. Repositorio en GitHub
 
-El proyecto ya está en https://github.com/Srfilif/linkdrop (rama `main`).
+El proyecto ya está en https://github.com/Srfilif/jarlynx (rama `main`).
 Coolify construirá las imágenes desde ese repositorio.
 
 ### 2. Crear el recurso en Coolify
 
 1. En Coolify: **New Resource → Docker Compose** (o "Applications → Docker Compose").
-2. Conecta el repositorio `Srfilif/linkdrop`, rama `main`.
+2. Conecta el repositorio `Srfilif/jarlynx`, rama `main`.
 3. **Compose file path:** `docker-compose.prod.yml`
 4. Builders: deja los valores por defecto (Dockerfile.api y Dockerfile.web
    están referenciados desde el compose).
@@ -45,7 +45,7 @@ En la pestaña **Environment Variables** del recurso, crea (ver
 
 | Variable | Obligatoria | Notas |
 |---|---|---|
-| `APP_BASE_URL` | Sí | URL pública con HTTPS, ej. `https://linkdrop.tu-dominio.com` |
+| `APP_BASE_URL` | Sí | URL pública con HTTPS, ej. `https://jarlynx.tu-dominio.com` |
 | `POSTGRES_PASSWORD` | Sí | Contraseña larga y aleatoria |
 | `SESSION_SECRET` | Sí | `openssl rand -base64 32` |
 | `QUICK_LINK_ENCRYPTION_KEY` | Sí | Otro `openssl rand -base64 32` distinto |

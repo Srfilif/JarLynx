@@ -1,4 +1,4 @@
-# LinkDrop — entorno de desarrollo local (NO usar en producción).
+# JarLynx — entorno de desarrollo local (NO usar en producción).
 # Producción: docker-compose.prod.yml (Coolify). Ver docs/COOLIFY.md.
 #
 # Uso:  docker compose up -d
@@ -10,15 +10,15 @@ services:
   db:
     image: postgres:16-alpine
     environment:
-      POSTGRES_DB: linkdrop
-      POSTGRES_USER: linkdrop
-      POSTGRES_PASSWORD: linkdrop
+      POSTGRES_DB: jarlynx
+      POSTGRES_USER: jarlynx
+      POSTGRES_PASSWORD: jarlynx
     ports:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U linkdrop"]
+      test: ["CMD-SHELL", "pg_isready -U jarlynx"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -31,7 +31,7 @@ services:
       APP_ENV: development
       APP_BASE_URL: http://localhost:8080
       PORT: "8080"
-      DATABASE_URL: postgres://linkdrop:linkdrop@db:5432/linkdrop?sslmode=disable
+      DATABASE_URL: postgres://jarlynx:jarlynx@db:5432/jarlynx?sslmode=disable
       # Secretos SOLO de desarrollo (32 bytes exactos). Nunca en producción.
       SESSION_SECRET: "dev-session-secret-32-bytes-long"
       QUICK_LINK_ENCRYPTION_KEY: "dev-quick-link-key-32-bytes-long"
@@ -49,7 +49,7 @@ services:
       SMTP_PORT: "1025"
       SMTP_USERNAME: ""
       SMTP_PASSWORD: ""
-      SMTP_FROM: "LinkDrop <noreply@localhost>"
+      SMTP_FROM: "JarLynx <noreply@localhost>"
       SMTP_TLS: "false"
       RUN_MIGRATIONS: "true"
     ports:

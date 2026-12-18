@@ -20,7 +20,9 @@ export default defineConfig({
         target: 'http://localhost:8080',
         changeOrigin: true,
       },
-      '/r': {
+      // '/r/' con barra final: sin ella, '/register' también casaba aquí
+      // y la ruta de registro acababa en la API (404).
+      '/r/': {
         target: 'http://localhost:8080',
         changeOrigin: true,
       },

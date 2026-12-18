@@ -58,20 +58,20 @@ BACKUP_ENCRYPTION_KEY=age1xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 
 ```bash
 # 1. Download latest backup
-aws s3 cp s3://linkdrop-backups/daily/backup_20260115_030000.sql.age ./backup.sql.age
+aws s3 cp s3://jarlynx-backups/daily/backup_20260115_030000.sql.age ./backup.sql.age
 
 # 2. Decrypt (requires private key file)
 age -d -i backup-key.txt backup.sql.age > backup.sql
 
 # 3. Create fresh database
-psql -U postgres -c "DROP DATABASE IF EXISTS linkdrop_restore;"
-psql -U postgres -c "CREATE DATABASE linkdrop_restore;"
+psql -U postgres -c "DROP DATABASE IF EXISTS jarlynx_restore;"
+psql -U postgres -c "CREATE DATABASE jarlynx_restore;"
 
 # 4. Restore
-pg_restore -d linkdrop_restore -U postgres -h localhost -p 5432 backup.sql
+pg_restore -d jarlynx_restore -U postgres -h localhost -p 5432 backup.sql
 
 # 5. Verify
-psql -d linkdrop_restore -c "
+psql -d jarlynx_restore -c "
   SELECT 'links' as table, count(*) FROM links
   UNION ALL SELECT 'users', count(*) FROM users
   UNION ALL SELECT 'sessions', count(*) FROM sessions
@@ -79,7 +79,7 @@ psql -d linkdrop_restore -c "
 "
 
 # 6. Run migrations (if needed)
-DATABASE_URL=postgres://postgres:pass@localhost:5432/linkdrop_restore \
+DATABASE_URL=postgres://postgres:pass@localhost:5432/jarlynx_restore \
   go run ./cmd/api migrate up
 ```
 
@@ -110,20 +110,20 @@ coolify service scale api 1
 
 ### Drill Steps
 1. Announce in #ops channel
-2. Execute Section 3.2 to `linkdrop_restore_YYYYMMDD`
+2. Execute Section 3.2 to `jarlynx_restore_YYYYMMDD`
 3. Deploy test API against restored DB (separate Coolify project)
 4. Run smoke tests:
    ```bash
    # Health
-   curl https://test-api.linkdrop.example.com/health/ready
+   curl https://test-api.jarlynx.example.com/health/ready
    
    # Create link
-   curl -X POST https://test-api.linkdrop.example.com/api/v1/links \
+   curl -X POST https://test-api.jarlynx.example.com/api/v1/links \
      -H "Content-Type: application/json" \
      -d '{"privacy_mode":"quick","payload":{"destination":"https://example.com"}}'
    
    # Resolve
-   curl -v https://test-r.linkdrop.example.com/r/<code>
+   curl -v https://test-r.jarlynx.example.com/r/<code>
    ```
 5. Verify analytics pipeline (if separate)
 6. Document results: RTO actual, data consistency, issues

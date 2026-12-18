@@ -13,10 +13,10 @@
 coolify status db
 
 # 2. Check container logs
-docker logs linkdrop-db --tail 100
+docker logs jarlynx-db --tail 100
 
 # 3. Test direct connection
-psql "postgres://user:pass@host:5432/linkdrop?sslmode=require" -c "SELECT 1"
+psql "postgres://user:pass@host:5432/jarlynx?sslmode=require" -c "SELECT 1"
 
 # 4. Check disk space
 df -h /var/lib/postgresql/data
@@ -49,7 +49,7 @@ Wait for healthcheck pass (30-60s), verify `/health/ready`.
 # 1. List available backups (Coolify UI or S3)
 # 2. Create new DB instance (or wipe existing)
 # 3. Restore:
-pg_restore -d linkdrop -U linkdrop -h localhost -p 5432 backup.dump
+pg_restore -d jarlynx -U jarlynx -h localhost -p 5432 backup.dump
 
 # 4. Run migrations (if schema version mismatch)
 go run ./cmd/api migrate up

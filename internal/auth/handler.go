@@ -9,7 +9,7 @@ import (
 
 	"github.com/go-chi/render"
 
-	"linkdrop/internal/platform"
+	"jarlynx/internal/platform"
 )
 
 type Handler struct {

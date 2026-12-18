@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"linkdrop/internal/crypto"
+	"jarlynx/internal/crypto"
 )
 
 func TestValidateDestinationURL(t *testing.T) {

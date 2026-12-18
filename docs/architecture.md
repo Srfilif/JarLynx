@@ -1,4 +1,4 @@
-# LinkDrop Architecture
+# JarLynx Architecture
 
 **Status:** Implemented (MVP público)
 **Stack:** Go 1.26 + Chi + PostgreSQL (pgx) · React + TypeScript + Vite · Docker + Coolify
@@ -11,7 +11,7 @@ y la API en [openapi.yaml](openapi.yaml).
 
 ## 1. Visión general
 
-LinkDrop es un acortador de URLs con dos modos de privacidad:
+JarLynx es un acortador de URLs con dos modos de privacidad:
 
 1. **Quick Link**: el destino se cifra en el servidor (AES-256-GCM) y al
    abrir el enlace corto la API responde `302` al destino.
@@ -104,7 +104,7 @@ nunca sale del navegador.
 **Autenticación:** registro (email + contraseña ≥12, Argon2id
 m=64MiB,t=3,p=4; los parámetros viajan en el hash y se respetan al
 verificar) → sesión opaca de 24 h (solo se guarda su SHA-256) →
-cookie `__Host-linkdrop_session` (Secure, HttpOnly, SameSite=Strict) +
+cookie `__Host-jarlynx_session` (Secure, HttpOnly, SameSite=Strict) +
 cookie CSRF legible por JS para double-submit en mutaciones.
 
 ## 4. Datos

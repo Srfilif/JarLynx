@@ -13,9 +13,9 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"linkdrop/internal/crypto"
-	"linkdrop/internal/links"
-	"linkdrop/internal/platform"
+	"jarlynx/internal/crypto"
+	"jarlynx/internal/links"
+	"jarlynx/internal/platform"
 )
 
 var (

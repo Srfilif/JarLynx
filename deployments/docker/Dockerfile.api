@@ -16,7 +16,7 @@ COPY . .
 # Build static binary
 RUN CGO_ENABLED=0 GOOS=linux go build \
     -ldflags="-s -w -extldflags=-static" \
-    -o /linkdrop-api ./cmd/api
+    -o /jarlynx-api ./cmd/api
 
 # Final stage
 FROM alpine:3.20
@@ -25,20 +25,20 @@ FROM alpine:3.20
 RUN apk add --no-cache ca-certificates tzdata
 
 # Create non-root user
-RUN addgroup -g 1000 linkdrop && \
-    adduser -D -u 1000 -G linkdrop linkdrop
+RUN addgroup -g 1000 jarlynx && \
+    adduser -D -u 1000 -G jarlynx jarlynx
 
 WORKDIR /app
 
 # Copy binary and migrations
-COPY --from=builder /linkdrop-api /app/linkdrop-api
+COPY --from=builder /jarlynx-api /app/jarlynx-api
 COPY --from=builder /app/migrations /app/migrations
 
-USER linkdrop
+USER jarlynx
 
 EXPOSE 8080
 
 HEALTHCHECK --interval=30s --timeout=10s --start-period=10s --retries=3 \
     CMD wget -qO- http://localhost:8080/health/ready | grep -q '"status":"ok"'
 
-ENTRYPOINT ["/app/linkdrop-api"]
+ENTRYPOINT ["/app/jarlynx-api"]
