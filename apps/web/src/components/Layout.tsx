@@ -1,6 +1,7 @@
 import { Outlet, Link, useLocation } from 'react-router-dom'
 import { Menu, X, LogOut, Settings, Plus, Home } from 'lucide-react'
 import { useAuth } from '@/modules/auth/hooks/useAuth'
+import { Logo } from '@/components/Logo'
 import { useState } from 'react'
 
 export function Layout() {
@@ -29,11 +30,8 @@ export function Layout() {
         <nav className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8" aria-label="Main navigation">
           <div className="flex h-16 items-center justify-between">
             <div className="flex items-center">
-              <Link to="/" className="flex items-center space-x-2" aria-label="LinkDrop Home">
-                <svg className="h-8 w-8 text-primary-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
-                </svg>
-                <span className="text-xl font-bold text-gray-900">LinkDrop</span>
+              <Link to="/" aria-label="JarLynx Home">
+                <Logo />
               </Link>
             </div>
 
@@ -149,7 +147,7 @@ export function Layout() {
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
             <div>
-              <h3 className="text-sm font-semibold text-gray-900">LinkDrop</h3>
+              <h3 className="text-sm font-semibold text-gray-900">JarLynx</h3>
               <p className="mt-2 text-sm text-gray-600">Privacy-first URL shortener with end-to-end encryption.</p>
             </div>
             <div>
@@ -164,22 +162,20 @@ export function Layout() {
             <div>
               <h3 className="text-sm font-semibold text-gray-900">Legal</h3>
               <ul className="mt-2 space-y-1 text-sm text-gray-600">
-                <li><a href="/privacy" className="hover:text-primary-600">Privacy Policy</a></li>
-                <li><a href="/terms" className="hover:text-primary-600">Terms of Service</a></li>
-                <li><a href="/abuse" className="hover:text-primary-600">Report Abuse</a></li>
+                <li><a href="https://github.com/SrFilif/linkdrop/blob/main/docs/privacy.md" className="hover:text-primary-600" target="_blank" rel="noopener">Privacy Policy</a></li>
               </ul>
             </div>
             <div>
               <h3 className="text-sm font-semibold text-gray-900">Resources</h3>
               <ul className="mt-2 space-y-1 text-sm text-gray-600">
-                <li><a href="https://github.com/linkdrop" className="hover:text-primary-600" target="_blank" rel="noopener">GitHub</a></li>
-                <li><a href="/docs" className="hover:text-primary-600">Documentation</a></li>
-                <li><a href="/api" className="hover:text-primary-600">API Reference</a></li>
+                <li><a href="https://github.com/SrFilif/linkdrop" className="hover:text-primary-600" target="_blank" rel="noopener">GitHub</a></li>
+                <li><a href="https://github.com/SrFilif/linkdrop/blob/main/docs/COOLIFY.md" className="hover:text-primary-600" target="_blank" rel="noopener">Documentation</a></li>
+                <li><a href="https://github.com/SrFilif/linkdrop/blob/main/docs/openapi.yaml" className="hover:text-primary-600" target="_blank" rel="noopener">API Reference</a></li>
               </ul>
             </div>
           </div>
           <div className="mt-8 border-t border-gray-200 pt-8 text-center text-sm text-gray-600">
-            <p>&copy; {new Date().getFullYear()} LinkDrop. All rights reserved.</p>
+            <p>&copy; {new Date().getFullYear()} JarLynx. All rights reserved.</p>
           </div>
         </div>
       </footer>

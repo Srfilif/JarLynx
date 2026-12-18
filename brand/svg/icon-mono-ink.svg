@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <title>JarLynx — Signal JL icon (mono ink, sin tile)</title>
+  <g fill="none" stroke="#0B1220" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M60 26 V58 C60 72 52 80 41 80 C31 80 25 74 25 66"/>
+    <path d="M48 80 H76"/>
+  </g>
+  <path d="M47 26 L53 11 L59 26 Z" fill="#0B1220"/>
+  <path d="M61 26 L67 11 L73 26 Z" fill="#0B1220"/>
+  <circle cx="25" cy="66" r="5.5" fill="#1D4ED8"/>
+</svg>

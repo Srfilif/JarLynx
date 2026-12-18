@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&display=swap" rel="stylesheet">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    width: 1200px; height: 630px;
+    font-family: "Archivo", system-ui, sans-serif;
+    background: #0B1220; color: #F8FAFC;
+    display: flex; align-items: center; padding: 0 84px; overflow: hidden;
+  }
+  .left { flex: 1.2; }
+  .brand { display: flex; align-items: center; gap: 20px; margin-bottom: 24px; }
+  .brand svg { width: 104px; height: 104px; }
+  .brand .name { font-size: 84px; font-weight: 800; letter-spacing: -2px; line-height: 1; }
+  .brand .name .accent { color: #93C5FD; }
+  .tagline { font-size: 36px; font-weight: 600; color: #E2E8F0; margin-bottom: 16px; }
+  .tagline .accent { color: #67E8F9; }
+  .sub { font-size: 21px; color: #94A3B8; line-height: 1.5; max-width: 560px; }
+  .card {
+    flex: 0.8; background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.14); border-radius: 22px; padding: 36px 38px;
+  }
+  .card .label { font-size: 16px; letter-spacing: 2.4px; text-transform: uppercase; color: #93C5FD; margin-bottom: 14px; font-weight: 700; }
+  .pill {
+    font-family: Consolas, "Courier New", monospace; font-size: 25px;
+    background: #070D18; border: 1px solid rgba(255,255,255,0.16);
+    border-radius: 13px; padding: 16px 20px; margin-bottom: 22px; color: #E2E8F0; white-space: nowrap;
+  }
+  .pill .host { color: #67E8F9; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; }
+  .chip { font-size: 17px; font-weight: 600; padding: 9px 16px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.22); color: #CBD5E1; }
+  .chip.blue { background: #2563EB; border-color: #2563EB; color: #fff; }
+</style>
+</head>
+<body>
+  <div class="left">
+    <div class="brand">
+      <svg viewBox="0 0 100 100">
+        <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2563EB"/><stop offset="1" stop-color="#0891B2"/></linearGradient></defs>
+        <rect x="4" y="4" width="92" height="92" rx="24" fill="url(#g)"/>
+        <g fill="none" stroke="#FFFFFF" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M60 26 V58 C60 72 52 80 41 80 C31 80 25 74 25 66"/><path d="M48 80 H76"/>
+        </g>
+        <path d="M47 26 L53 11 L59 26 Z" fill="#FFFFFF"/><path d="M61 26 L67 11 L73 26 Z" fill="#FFFFFF"/>
+        <circle cx="25" cy="66" r="5.5" fill="#67E8F9"/>
+      </svg>
+      <div class="name">jar<span class="accent">lynx</span></div>
+    </div>
+    <div class="tagline">Short links. <span class="accent">Private</span> by design.</div>
+    <div class="sub">Privacy-first URL shortener with server-encrypted quick links and end-to-end encrypted private links.</div>
+  </div>
+  <div class="card">
+    <div class="label">Your next short link</div>
+    <div class="pill"><span class="host">your-domain.com</span>/r/AbC123xyz</div>
+    <div class="row">
+      <span class="chip blue">Quick · 302 redirect</span>
+      <span class="chip">Private · E2EE</span>
+    </div>
+  </div>
+</body>
+</html>
