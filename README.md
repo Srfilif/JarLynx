@@ -9,7 +9,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-ffb22e?style=flat-square&labelColor=1c1a17"></a>
-  <a href="https://github.com/SrFilif/linkdrop/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/SrFilif/linkdrop/ci.yml?style=flat-square&labelColor=1c1a17"></a>
+  <a href="https://github.com/SrFilif/JarLynx/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/SrFilif/JarLynx/ci.yml?style=flat-square&labelColor=1c1a17"></a>
   <img alt="Tests" src="https://img.shields.io/badge/tests-49%20passing-3ecf8e?style=flat-square&labelColor=1c1a17">
   <img alt="Go" src="https://img.shields.io/badge/Go-1.26-00add8?style=flat-square&labelColor=1c1a17">
   <img alt="React" src="https://img.shields.io/badge/React-18-61dafb?style=flat-square&labelColor=1c1a17">
@@ -81,7 +81,7 @@ both Docker images. No fake data — and a deliberate habit of documenting what 
 Requirements: **Go 1.26+**, **Node.js 20+**, and **Docker** (for PostgreSQL and the one-command stack).
 
 ```bash
-git clone https://github.com/SrFilif/linkdrop.git
+git clone https://github.com/SrFilif/JarLynx.git
 cd jarlynx
 docker compose up -d                       # db :5432 · api :8080 · web :3000 · mailhog :8025
 ```

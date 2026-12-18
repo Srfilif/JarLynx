@@ -162,15 +162,15 @@ export function Layout() {
             <div>
               <h3 className="text-sm font-semibold text-gray-900">Legal</h3>
               <ul className="mt-2 space-y-1 text-sm text-gray-600">
-                <li><a href="https://github.com/SrFilif/linkdrop/blob/main/docs/privacy.md" className="hover:text-primary-600" target="_blank" rel="noopener">Privacy Policy</a></li>
+                <li><a href="https://github.com/SrFilif/JarLynx/blob/main/docs/privacy.md" className="hover:text-primary-600" target="_blank" rel="noopener">Privacy Policy</a></li>
               </ul>
             </div>
             <div>
               <h3 className="text-sm font-semibold text-gray-900">Resources</h3>
               <ul className="mt-2 space-y-1 text-sm text-gray-600">
-                <li><a href="https://github.com/SrFilif/linkdrop" className="hover:text-primary-600" target="_blank" rel="noopener">GitHub</a></li>
-                <li><a href="https://github.com/SrFilif/linkdrop/blob/main/docs/COOLIFY.md" className="hover:text-primary-600" target="_blank" rel="noopener">Documentation</a></li>
-                <li><a href="https://github.com/SrFilif/linkdrop/blob/main/docs/openapi.yaml" className="hover:text-primary-600" target="_blank" rel="noopener">API Reference</a></li>
+                <li><a href="https://github.com/SrFilif/JarLynx" className="hover:text-primary-600" target="_blank" rel="noopener">GitHub</a></li>
+                <li><a href="https://github.com/SrFilif/JarLynx/blob/main/docs/COOLIFY.md" className="hover:text-primary-600" target="_blank" rel="noopener">Documentation</a></li>
+                <li><a href="https://github.com/SrFilif/JarLynx/blob/main/docs/openapi.yaml" className="hover:text-primary-600" target="_blank" rel="noopener">API Reference</a></li>
               </ul>
             </div>
           </div>
