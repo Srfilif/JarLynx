@@ -3,7 +3,7 @@ module jarlynx
 go 1.26.0
 
 require (
-	github.com/go-chi/chi/v5 v5.0.12
+	github.com/go-chi/chi/v5 v5.5.0
 	github.com/go-chi/httprate v0.16.1
 	github.com/go-chi/render v1.0.3
 	github.com/jackc/pgx/v5 v5.7.1
