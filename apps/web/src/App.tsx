@@ -6,6 +6,9 @@ import { LinkDetailPage } from '@/modules/links/pages/LinkDetailPage'
 import { LoginPage } from '@/modules/auth/pages/LoginPage'
 import { RegisterPage } from '@/modules/auth/pages/RegisterPage'
 import { SettingsPage } from '@/modules/auth/pages/SettingsPage'
+import { ForgotPasswordPage } from '@/modules/auth/pages/ForgotPasswordPage'
+import { ResetPasswordPage } from '@/modules/auth/pages/ResetPasswordPage'
+import { VerifyEmailPage } from '@/modules/auth/pages/VerifyEmailPage'
 import { NotFoundPage } from '@/components/NotFoundPage'
 import { useAuth } from '@/modules/auth/hooks/useAuth'
 
@@ -56,6 +59,12 @@ export function App() {
           <Route path="login" element={<LoginPage />} />
           <Route path="register" element={<RegisterPage />} />
         </Route>
+
+        {/* Flujos de correo: accesibles también con sesión iniciada
+            (un enlace de verificación no debe rebotar al dashboard). */}
+        <Route path="forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="reset-password" element={<ResetPasswordPage />} />
+        <Route path="verify-email" element={<VerifyEmailPage />} />
         
         {/* Protected routes */}
         <Route element={<ProtectedRoute />}>
