@@ -100,6 +100,7 @@ func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
 			"id":             user.ID,
 			"email":          user.Email,
 			"email_verified": user.EmailVerifiedAt != nil,
+			"role":           user.Role,
 			"created_at":     user.CreatedAt,
 		},
 	})
@@ -140,6 +141,7 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 			"id":             user.ID,
 			"email":          user.Email,
 			"email_verified": user.EmailVerifiedAt != nil,
+			"role":           user.Role,
 			"created_at":     user.CreatedAt,
 		},
 	})
@@ -224,6 +226,7 @@ func (h *Handler) Me(w http.ResponseWriter, r *http.Request) {
 			"id":             user.ID,
 			"email":          user.Email,
 			"email_verified": user.EmailVerifiedAt != nil,
+			"role":           user.Role,
 			"created_at":     user.CreatedAt,
 		},
 	})

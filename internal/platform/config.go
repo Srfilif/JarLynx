@@ -33,6 +33,7 @@ type Config struct {
 	SMTPPassword           string
 	SMTPFrom               string
 	SMTPTLS                bool
+	AdminEmail             string
 	RunMigrations          bool
 	GeoIPDBPath            string
 	BackupEncryptionKey    string
@@ -65,6 +66,7 @@ func LoadConfig() (*Config, error) {
 		SMTPPassword:           getEnv("SMTP_PASSWORD", ""),
 		SMTPFrom:               getEnv("SMTP_FROM", "JarLynx <noreply@jarlynx.example.com>"),
 		SMTPTLS:                getEnvBool("SMTP_TLS", true),
+		AdminEmail:             strings.ToLower(strings.TrimSpace(getEnv("ADMIN_EMAIL", ""))),
 		RunMigrations:          getEnvBool("RUN_MIGRATIONS", false),
 		GeoIPDBPath:            getEnv("GEOIP_DB_PATH", ""),
 		BackupEncryptionKey:    getEnv("BACKUP_ENCRYPTION_KEY", ""),

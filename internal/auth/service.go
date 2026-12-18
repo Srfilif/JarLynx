@@ -48,6 +48,7 @@ type User struct {
 	EmailNormalized string
 	PasswordHash    string
 	EmailVerifiedAt *time.Time
+	Role            string
 	Status          string
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
@@ -67,6 +68,7 @@ type Config struct {
 	SMTPPassword  string
 	SMTPFrom      string
 	SMTPTLS       bool
+	AdminEmail    string
 	TokenExpiry   time.Duration
 	RateLimitAuth int
 }
@@ -106,22 +108,27 @@ func (s *UserService) Register(ctx context.Context, email, password string) (*Us
 		return nil, fmt.Errorf("hash password: %w", err)
 	}
 
-	// Create user
+	// Create user. El email de bootstrap (ADMIN_EMAIL) nace como admin.
 	now := time.Now().UTC()
+	role := "user"
+	if s.cfg.AdminEmail != "" && email == s.cfg.AdminEmail {
+		role = "admin"
+	}
 	user := &User{
 		Email:           email,
 		EmailNormalized: email,
 		PasswordHash:    hash,
+		Role:            role,
 		Status:          "active",
 		CreatedAt:       now,
 		UpdatedAt:       now,
 	}
 
 	err = s.db.QueryRow(ctx, `
-		INSERT INTO users (email_normalized, password_hash, status, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5)
+		INSERT INTO users (email_normalized, password_hash, role, status, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6)
 		RETURNING id
-	`, user.EmailNormalized, user.PasswordHash, user.Status, user.CreatedAt, user.UpdatedAt).Scan(&user.ID)
+	`, user.EmailNormalized, user.PasswordHash, user.Role, user.Status, user.CreatedAt, user.UpdatedAt).Scan(&user.ID)
 
 	if err != nil {
 		if platform.IsUniqueViolation(err) {
@@ -317,11 +324,11 @@ func (s *UserService) CreateAbuseReport(ctx context.Context, category, linkCode,
 func (s *UserService) getUserByEmail(ctx context.Context, email string) (*User, error) {
 	user := &User{}
 	err := s.db.QueryRow(ctx, `
-		SELECT id, email_normalized, password_hash, email_verified_at, status, created_at, updated_at
+		SELECT id, email_normalized, password_hash, email_verified_at, role, status, created_at, updated_at
 		FROM users WHERE email_normalized = $1
 	`, email).Scan(
 		&user.ID, &user.EmailNormalized, &user.PasswordHash,
-		&user.EmailVerifiedAt, &user.Status, &user.CreatedAt, &user.UpdatedAt,
+		&user.EmailVerifiedAt, &user.Role, &user.Status, &user.CreatedAt, &user.UpdatedAt,
 	)
 	if err == pgx.ErrNoRows {
 		return nil, ErrUserNotFound
@@ -336,11 +343,11 @@ func (s *UserService) getUserByEmail(ctx context.Context, email string) (*User, 
 func (s *UserService) getUserByID(ctx context.Context, id string) (*User, error) {
 	user := &User{}
 	err := s.db.QueryRow(ctx, `
-		SELECT id, email_normalized, password_hash, email_verified_at, status, created_at, updated_at
+		SELECT id, email_normalized, password_hash, email_verified_at, role, status, created_at, updated_at
 		FROM users WHERE id = $1::uuid
 	`, id).Scan(
 		&user.ID, &user.EmailNormalized, &user.PasswordHash,
-		&user.EmailVerifiedAt, &user.Status, &user.CreatedAt, &user.UpdatedAt,
+		&user.EmailVerifiedAt, &user.Role, &user.Status, &user.CreatedAt, &user.UpdatedAt,
 	)
 	if err == pgx.ErrNoRows {
 		return nil, ErrUserNotFound

@@ -68,6 +68,7 @@ func main() {
 		SMTPTLS:       cfg.SMTPTLS,
 		TokenExpiry:   24 * time.Hour,
 		RateLimitAuth: cfg.RateLimitAuthStrict,
+		AdminEmail:    cfg.AdminEmail,
 	}
 	sessionStore := auth.NewSessionStore(dbpool)
 	var mailer platform.Mailer = platform.LogMailer{}
@@ -264,6 +265,17 @@ func setupRoutes(router chi.Router, authHandler *auth.Handler, linkHandler *link
 			r.Post("/links/{linkId}/disable", linkHandler.Disable)
 			r.Post("/links/{linkId}/enable", linkHandler.Enable)
 			r.Get("/links/{linkId}/stats", linkHandler.Stats)
+
+			// Admin / moderation (role: admin only).
+			r.Group(func(r chi.Router) {
+				r.Use(authHandler.RequireAdmin)
+
+				r.Get("/admin/abuse-reports", authHandler.ListAbuseReports)
+				r.Patch("/admin/abuse-reports/{reportId}", authHandler.UpdateAbuseReport)
+				r.Post("/admin/links/{linkId}/disable", authHandler.DisableLink)
+				r.Get("/admin/users", authHandler.ListUsers)
+				r.Patch("/admin/users/{userId}", authHandler.UpdateUserStatus)
+			})
 		})
 	})
 }
