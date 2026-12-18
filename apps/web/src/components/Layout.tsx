@@ -1,5 +1,5 @@
 import { Outlet, Link, useLocation } from 'react-router-dom'
-import { Menu, X, LogOut, Settings, Plus, Home } from 'lucide-react'
+import { Menu, X, LogOut, Settings, Plus, Home, Shield } from 'lucide-react'
 import { useAuth } from '@/modules/auth/hooks/useAuth'
 import { Logo } from '@/components/Logo'
 import { useState } from 'react'
@@ -13,6 +13,7 @@ export function Layout() {
     { name: 'Dashboard', href: '/dashboard', icon: Home },
     { name: 'New Link', href: '/dashboard', icon: Plus, onClick: () => setMobileMenuOpen(false) },
     { name: 'Settings', href: '/settings', icon: Settings },
+    ...(user?.role === 'admin' ? [{ name: 'Admin', href: '/admin', icon: Shield }] : []),
   ]
 
   if (loading) {

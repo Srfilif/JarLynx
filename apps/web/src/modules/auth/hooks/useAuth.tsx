@@ -5,6 +5,7 @@ import { api, ApiError } from '@/lib/api'
 export interface User {
   id: string
   email: string
+  role: string
   email_verified: boolean
   created_at: string
 }

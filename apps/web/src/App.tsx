@@ -6,6 +6,7 @@ import { LinkDetailPage } from '@/modules/links/pages/LinkDetailPage'
 import { LoginPage } from '@/modules/auth/pages/LoginPage'
 import { RegisterPage } from '@/modules/auth/pages/RegisterPage'
 import { SettingsPage } from '@/modules/auth/pages/SettingsPage'
+import { AdminPage } from '@/modules/auth/pages/AdminPage'
 import { ForgotPasswordPage } from '@/modules/auth/pages/ForgotPasswordPage'
 import { ResetPasswordPage } from '@/modules/auth/pages/ResetPasswordPage'
 import { VerifyEmailPage } from '@/modules/auth/pages/VerifyEmailPage'
@@ -71,6 +72,7 @@ export function App() {
           <Route path="dashboard" element={<DashboardPage />} />
           <Route path="links/:id" element={<LinkDetailPage />} />
           <Route path="settings" element={<SettingsPage />} />
+          <Route path="admin" element={<AdminPage />} />
         </Route>
         
         {/* Nota: /r/{code} no es una ruta SPA. En producción nginx lo
