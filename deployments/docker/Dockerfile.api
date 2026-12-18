@@ -13,10 +13,13 @@ RUN go mod download
 # Copy source code
 COPY . .
 
-# Build static binary
+# Build static binaries (API y worker comparten imagen; compose elige el entrypoint)
 RUN CGO_ENABLED=0 GOOS=linux go build \
     -ldflags="-s -w -extldflags=-static" \
-    -o /jarlynx-api ./cmd/api
+    -o /jarlynx-api ./cmd/api && \
+    CGO_ENABLED=0 GOOS=linux go build \
+    -ldflags="-s -w -extldflags=-static" \
+    -o /jarlynx-worker ./cmd/worker
 
 # Final stage
 FROM alpine:3.20
@@ -32,6 +35,7 @@ WORKDIR /app
 
 # Copy binary and migrations
 COPY --from=builder /jarlynx-api /app/jarlynx-api
+COPY --from=builder /jarlynx-worker /app/jarlynx-worker
 COPY --from=builder /app/migrations /app/migrations
 
 USER jarlynx

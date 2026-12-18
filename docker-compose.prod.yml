@@ -52,7 +52,7 @@ services:
       LOG_FORMAT: json
       # Detrás del proxy de Coolify (rangos privados de Docker).
       TRUSTED_PROXY_CIDRS: ${TRUSTED_PROXY_CIDRS:-10.0.0.0/8,172.16.0.0/12,192.168.0.0/16}
-      # SMTP opcional por ahora (el envío de correo aún no está implementado).
+      # SMTP (opcional: sin SMTP_HOST se usa un mailer de log en desarrollo).
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_USERNAME: ${SMTP_USERNAME:-}
@@ -69,6 +69,22 @@ services:
       start_period: 15s
       retries: 3
     # Sin ports: Coolify/Traefik lo alcanza internamente; web hace de proxy.
+
+  worker:
+    build:
+      context: .
+      dockerfile: deployments/docker/Dockerfile.api
+    entrypoint: ["/app/jarlynx-worker"]
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-jarlynx}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD es obligatoria}@db:5432/${POSTGRES_DB:-jarlynx}?sslmode=disable
+      WORKER_INTERVAL: ${WORKER_INTERVAL:-1h}
+    # La imagen trae el healthcheck de la API (puerto 8080); se desactiva aquí.
+    healthcheck:
+      disable: true
+    depends_on:
+      db:
+        condition: service_healthy
 
   web:
     build:

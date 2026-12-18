@@ -58,6 +58,20 @@ services:
       db:
         condition: service_healthy
 
+  worker:
+    build:
+      context: .
+      dockerfile: deployments/docker/Dockerfile.api
+    entrypoint: ["/app/jarlynx-worker"]
+    environment:
+      DATABASE_URL: postgres://jarlynx:jarlynx@db:5432/jarlynx?sslmode=disable
+      WORKER_INTERVAL: "1m"
+    healthcheck:
+      disable: true
+    depends_on:
+      db:
+        condition: service_healthy
+
   web:
     build:
       context: .
