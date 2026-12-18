@@ -98,10 +98,10 @@ func LoadConfig() (*Config, error) {
 		return nil, ErrMissingConfig("DATABASE_URL")
 	}
 
-	// SMTP es opcional por ahora: el envío de correo todavía no está
-	// implementado (no hay net/smtp en el código), así que exigirlo en
-	// producción bloquearía el despliegue sin aportar nada. Cuando se
-	// implemente el envío, estas variables pasarán a ser obligatorias.
+	// SMTP es opcional: sin SMTP_HOST la app usa LogMailer (los correos
+	// se omiten y se loguea el aviso). Con SMTP_HOST, el envío es real.
+	// No se exige en producción porque el despliegue puede operar sin
+	// correo; configúralo para habilitar verificación y recuperación.
 
 	return cfg, nil
 }

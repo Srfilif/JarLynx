@@ -70,7 +70,12 @@ func main() {
 		RateLimitAuth: cfg.RateLimitAuthStrict,
 	}
 	sessionStore := auth.NewSessionStore(dbpool)
-	userService := auth.NewUserService(dbpool, authCfg)
+	var mailer platform.Mailer = platform.LogMailer{}
+	if cfg.SMTPHost != "" {
+		mailer = platform.NewSMTPMailer(cfg)
+		slog.Info("smtp mailer enabled", "host", cfg.SMTPHost, "port", cfg.SMTPPort, "tls", cfg.SMTPTLS)
+	}
+	userService := auth.NewUserService(dbpool, authCfg, mailer)
 	linkService := links.NewService(dbpool, cfg)
 	redirectService := redirect.NewService(dbpool, linkService, cfg)
 
@@ -245,6 +250,7 @@ func setupRoutes(router chi.Router, authHandler *auth.Handler, linkHandler *link
 			r.Use(platform.CSRFProtection)
 
 			// Auth
+			r.Post("/auth/change-password", authHandler.ChangePassword)
 			r.Post("/auth/logout", authHandler.Logout)
 			r.Post("/auth/logout-all", authHandler.LogoutAll)
 			r.Get("/auth/me", authHandler.Me)

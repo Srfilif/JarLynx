@@ -145,6 +145,43 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// ChangePassword cambia la contraseña del usuario autenticado. La sesión
+// actual se conserva; las demás quedan revocadas.
+func (h *Handler) ChangePassword(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		CurrentPassword string `json:"current_password"`
+		NewPassword     string `json:"new_password"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		platform.RenderError(w, r, http.StatusBadRequest, "invalid_input", "Invalid JSON")
+		return
+	}
+
+	userID, _ := r.Context().Value(platform.UserIDKey).(string)
+	token, err := GetSessionCookie(r, h.cookieCfg.Name)
+	if err != nil {
+		platform.RenderError(w, r, http.StatusUnauthorized, "not_authenticated", "Authentication required")
+		return
+	}
+
+	err = h.userService.ChangePassword(r.Context(), userID, token, req.CurrentPassword, req.NewPassword)
+	if err != nil {
+		switch {
+		case errors.Is(err, ErrInvalidCurrentPassword):
+			platform.RenderError(w, r, http.StatusUnauthorized, "invalid_current_password", "Current password is incorrect")
+		case errors.Is(err, ErrInvalidPassword):
+			platform.RenderError(w, r, http.StatusBadRequest, "weak_password", "Password must be at least 12 characters")
+		case errors.Is(err, ErrUserNotFound):
+			platform.RenderError(w, r, http.StatusNotFound, "user_not_found", "User not found")
+		default:
+			platform.RenderError(w, r, http.StatusInternalServerError, "change_failed", "Failed to change password")
+		}
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
 	sessionID := r.Context().Value(platform.SessionIDKey)
 	if sessionID != nil {

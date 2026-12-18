@@ -22,14 +22,15 @@ import (
 )
 
 var (
-	ErrInvalidEmail       = errors.New("invalid email address")
-	ErrInvalidPassword    = errors.New("password must be at least 12 characters")
-	ErrEmailExists        = errors.New("email already registered")
-	ErrUserNotFound       = errors.New("user not found")
-	ErrInvalidCredentials = errors.New("invalid credentials")
-	ErrAccountDisabled    = errors.New("account disabled")
-	ErrTokenExpired       = errors.New("token expired or invalid")
-	ErrTokenUsed          = errors.New("token already used")
+	ErrInvalidEmail           = errors.New("invalid email address")
+	ErrInvalidPassword        = errors.New("password must be at least 12 characters")
+	ErrEmailExists            = errors.New("email already registered")
+	ErrUserNotFound           = errors.New("user not found")
+	ErrInvalidCredentials     = errors.New("invalid credentials")
+	ErrInvalidCurrentPassword = errors.New("current password incorrect")
+	ErrAccountDisabled        = errors.New("account disabled")
+	ErrTokenExpired           = errors.New("token expired or invalid")
+	ErrTokenUsed              = errors.New("token already used")
 )
 
 // Argon2id parameters (OWASP recommended as of 2024)
@@ -53,8 +54,9 @@ type User struct {
 }
 
 type UserService struct {
-	db  *pgxpool.Pool
-	cfg *Config
+	db     *pgxpool.Pool
+	cfg    *Config
+	mailer platform.Mailer
 }
 
 type Config struct {
@@ -69,8 +71,11 @@ type Config struct {
 	RateLimitAuth int
 }
 
-func NewUserService(db *pgxpool.Pool, cfg *Config) *UserService {
-	return &UserService{db: db, cfg: cfg}
+func NewUserService(db *pgxpool.Pool, cfg *Config, mailer platform.Mailer) *UserService {
+	if mailer == nil {
+		mailer = platform.LogMailer{}
+	}
+	return &UserService{db: db, cfg: cfg, mailer: mailer}
 }
 
 func (s *UserService) Register(ctx context.Context, email, password string) (*User, error) {
@@ -360,15 +365,62 @@ func (s *UserService) sendVerificationEmail(user *User) {
 		return
 	}
 
-	// pendiente: enviar el correo vía SMTP (cuando exista mailer).
-	// El token queda guardado en BD y nunca se registra en logs.
-	_ = token
+	link := strings.TrimSuffix(s.cfg.AppBaseURL, "/") + "/verify-email?token=" + token
+	body := "Welcome to JarLynx! Confirm your email address by opening this link:\n\n" +
+		link + "\n\nIf you did not create this account, ignore this email.\n"
+	if err := s.mailer.Send(context.Background(), user.Email, "Verify your JarLynx email", body); err != nil {
+		slog.Error("send verification email", "user_id", user.ID, "error", err)
+	}
 }
 
 func (s *UserService) sendPasswordResetEmail(user *User, token string) {
-	// TODO: Send actual email via SMTP
-	_ = user
-	_ = token
+	link := strings.TrimSuffix(s.cfg.AppBaseURL, "/") + "/reset-password?token=" + token
+	body := "We received a request to reset your JarLynx password. Open this link to choose a new one:\n\n" +
+		link + "\n\nIf you did not request this, ignore this email: your password will not change.\n"
+	if err := s.mailer.Send(context.Background(), user.Email, "Reset your JarLynx password", body); err != nil {
+		slog.Error("send password reset email", "user_id", user.ID, "error", err)
+	}
+}
+
+// ChangePassword cambia la contraseña de un usuario autenticado verificando
+// la actual. Revoca todas las demás sesiones; la sesión indicada por
+// currentToken se conserva.
+func (s *UserService) ChangePassword(ctx context.Context, userID, currentToken, currentPassword, newPassword string) error {
+	if len(newPassword) < 12 {
+		return ErrInvalidPassword
+	}
+
+	user, err := s.getUserByID(ctx, userID)
+	if err != nil {
+		return err
+	}
+	if !verifyPassword(currentPassword, user.PasswordHash) {
+		return ErrInvalidCurrentPassword
+	}
+
+	hash, err := hashPassword(newPassword)
+	if err != nil {
+		return fmt.Errorf("hash password: %w", err)
+	}
+
+	tx, err := s.db.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("begin tx: %w", err)
+	}
+	defer tx.Rollback(ctx)
+
+	if _, err := tx.Exec(ctx, `
+		UPDATE users SET password_hash = $1, updated_at = NOW() WHERE id = $2::uuid
+	`, hash, userID); err != nil {
+		return fmt.Errorf("update password: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `
+		UPDATE sessions SET revoked_at = NOW()
+		WHERE user_id = $1::uuid AND revoked_at IS NULL AND token_hash <> $2::bytea
+	`, userID, hashToken(currentToken)); err != nil {
+		return fmt.Errorf("revoke other sessions: %w", err)
+	}
+	return tx.Commit(ctx)
 }
 
 func hashPassword(password string) (string, error) {
