@@ -583,6 +583,144 @@ paths:
         '429':
           description: Rate limit exceeded
 
+  /auth/change-password:
+    post:
+      tags: [Authentication]
+      summary: Change password for the authenticated user (keeps current session, revokes others)
+      operationId: changePassword
+      security:
+        - sessionCookie: []
+        - {}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [current_password, new_password]
+              properties:
+                current_password: { type: string }
+                new_password: { type: string }
+      responses:
+        '204':
+          description: Password changed
+        '400':
+          description: Invalid input
+        '401':
+          description: Wrong current password (invalid_current_password)
+
+  # ===== Admin / Moderation (role: admin) =====
+  /admin/abuse-reports:
+    get:
+      tags: [Admin]
+      summary: List abuse reports (optional ?status= filter)
+      operationId: listAbuseReports
+      security:
+        - sessionCookie: []
+        - {}
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string, enum: [received, investigating, resolved, dismissed] }
+      responses:
+        '200':
+          description: Abuse reports
+        '403':
+          description: Admin access required
+
+  /admin/abuse-reports/{reportId}:
+    patch:
+      tags: [Admin]
+      summary: Update abuse report status
+      operationId: updateAbuseReport
+      security:
+        - sessionCookie: []
+        - {}
+      parameters:
+        - name: reportId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [received, investigating, resolved, dismissed] }
+      responses:
+        '204':
+          description: Updated
+        '400':
+          description: Invalid status
+        '404':
+          description: Report not found
+
+  /admin/links/{linkId}/disable:
+    post:
+      tags: [Admin]
+      summary: Disable any link by moderation
+      operationId: adminDisableLink
+      security:
+        - sessionCookie: []
+        - {}
+      parameters:
+        - name: linkId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '204':
+          description: Link disabled
+        '404':
+          description: Link not found
+
+  /admin/users:
+    get:
+      tags: [Admin]
+      summary: List users
+      operationId: listUsers
+      security:
+        - sessionCookie: []
+        - {}
+      responses:
+        '200':
+          description: Users
+        '403':
+          description: Admin access required
+
+  /admin/users/{userId}:
+    patch:
+      tags: [Admin]
+      summary: Suspend or reactivate a user (cannot suspend yourself)
+      operationId: updateUserStatus
+      security:
+        - sessionCookie: []
+        - {}
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [active, suspended] }
+      responses:
+        '204':
+          description: Updated
+        '400':
+          description: Invalid status or cannot suspend yourself
+        '404':
+          description: User not found
+
   # ===== Links (Authenticated) =====
   /links:
     post:
