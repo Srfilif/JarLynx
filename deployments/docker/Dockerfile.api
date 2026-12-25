@@ -22,7 +22,7 @@ RUN CGO_ENABLED=0 GOOS=linux go build \
     -o /jarlynx-worker ./cmd/worker
 
 # Final stage
-FROM alpine:3.20
+FROM alpine:3.25
 
 # Install runtime dependencies
 RUN apk add --no-cache ca-certificates tzdata
